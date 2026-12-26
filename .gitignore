@@ -3,6 +3,7 @@ bin/
 obj/
 out/
 publish/
+release/
 
 # Visual Studio / Rider
 .vs/
