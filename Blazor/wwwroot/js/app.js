@@ -17,17 +17,17 @@ window.spThemes = ["light", "dark", "cyberpunk", "winxp", "anime"];
 
     window.spSetTheme = function (theme) {
         theme = applyThemeClass(theme);
-        try { localStorage.setItem("serialplotter-theme", theme); } catch (e) { }
+        try { localStorage.setItem("serialmonitor-theme", theme); } catch (e) { }
     };
 
     window.spGetTheme = function () {
-        try { return normalizeTheme(localStorage.getItem("serialplotter-theme")); }
+        try { return normalizeTheme(localStorage.getItem("serialmonitor-theme")); }
         catch (e) { return "cyberpunk"; }
     };
 
     // Синхронизация темы, если открыто несколько окон приложения.
     window.addEventListener("storage", function (e) {
-        if (e.key === "serialplotter-theme" && e.newValue) applyThemeClass(e.newValue);
+        if (e.key === "serialmonitor-theme" && e.newValue) applyThemeClass(e.newValue);
     });
 
     // Закрытие выпадающих меню по клику вне меню и после выбора пункта.

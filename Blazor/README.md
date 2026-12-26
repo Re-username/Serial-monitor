@@ -1,6 +1,6 @@
-# Serial Plotter — Blazor
+# Serial monitor — Blazor
 
-Новая версия интерфейса Serial Plotter на **MAUI Blazor Hybrid** (.NET 10, `net10.0-windows`).
+Новая версия интерфейса Serial monitor на **MAUI Blazor Hybrid** (.NET 10, `net10.0-windows`).
 Окно Windows нативное, весь UI написан на Blazor/HTML/CSS, графики рисуются в SVG.
 Старый WinForms-проект удалён; основной документ — [../README.md](../README.md).
 
@@ -14,31 +14,31 @@
 Из корня репозитория:
 
 ```powershell
-dotnet build Blazor\SerialPlotter.Blazor.csproj -c Release
-dotnet run --project Blazor\SerialPlotter.Blazor.csproj -c Release
+dotnet build Blazor\SerialMonitor.Blazor.csproj -c Release
+dotnet run --project Blazor\SerialMonitor.Blazor.csproj -c Release
 ```
 
 ## Публикация
 
 ```powershell
-dotnet publish Blazor\SerialPlotter.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
+dotnet publish Blazor\SerialMonitor.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
 ```
 
-Результат — `Blazor\publish\SerialPlotter.exe` рядом с DLL и ресурсами MAUI / Windows App SDK.
+Результат — `Blazor\publish\SerialMonitor.exe` рядом с DLL и ресурсами MAUI / Windows App SDK.
 
 ### Single-file SFX
 
 Штатный `PublishSingleFile` для MAUI/WinUI не используется: такой exe падает с SxS-ошибкой.
 Вместо него собирается SFX-лаунчер на .NET Framework 4.7.2, который при первом запуске
-распаковывает self-contained приложение в `%LOCALAPPDATA%\SerialPlotter\App`.
+распаковывает self-contained приложение в `%LOCALAPPDATA%\SerialMonitor\App`.
 
 ```powershell
-dotnet publish Blazor\SerialPlotter.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
+dotnet publish Blazor\SerialMonitor.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
 Compress-Archive -Path Blazor\publish\* -DestinationPath Blazor\tools\sfxstub\app.zip -Force
 dotnet build Blazor\tools\sfxstub\sfxstub.csproj -c Release
 ```
 
-Готовый один файл: `Blazor\tools\sfxstub\bin\Release\net472\SerialPlotter.exe`.
+Готовый один файл: `Blazor\tools\sfxstub\bin\Release\net472\SerialMonitor.exe`.
 
 ## Возможности
 
@@ -50,16 +50,16 @@ dotnet build Blazor\tools\sfxstub\sfxstub.csproj -c Release
 - Консоль входящих/исходящих строк с изменяемой высотой.
 - Экспорт PNG/SVG/CSV (с выбором отрезка по X/Y).
 - Пять тем: светлая, тёмная, cyberpunk, Windows XP, аниме (`F12` или «Инструменты → Тема»).
-- Настройки в `%AppData%/SerialPlotter/settings.json`, язык RU/EN.
+- Настройки в `%AppData%/SerialMonitor/settings.json`, язык RU/EN.
 
 ## Demo-запуск для визуальной проверки
 
 ```powershell
-$env:SERIALPLOTTER_DEMO="Time"        # Time / Polar / ThreeD / Fft
-$env:SERIALPLOTTER_THEME="cyberpunk"  # light / dark / cyberpunk / winxp / anime
-$env:SERIALPLOTTER_TOOLS="1"          # открыть меню «Инструменты»
-$env:SERIALPLOTTER_CONSOLE="150"      # высота консоли, px
-.\Blazor\publish\SerialPlotter.exe
+$env:SERIALMONITOR_DEMO="Time"        # Time / Polar / ThreeD / Fft
+$env:SERIALMONITOR_THEME="cyberpunk"  # light / dark / cyberpunk / winxp / anime
+$env:SERIALMONITOR_TOOLS="1"          # открыть меню «Инструменты»
+$env:SERIALMONITOR_CONSOLE="150"      # высота консоли, px
+.\Blazor\publish\SerialMonitor.exe
 ```
 
 Скриншоты последнего визуального прогона лежат в [`screenshots/`](screenshots/).

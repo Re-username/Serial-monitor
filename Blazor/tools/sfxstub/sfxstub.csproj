@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net472</TargetFramework>
-    <AssemblyName>SerialPlotter</AssemblyName>
+    <AssemblyName>SerialMonitor</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>

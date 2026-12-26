@@ -8,8 +8,8 @@ namespace SfxStub;
 
 internal static class Program
 {
-    private const string Version = "2.1.1";
-    private const string AppExe = "SerialPlotter.exe";
+    private const string Version = "2.2.0";
+    private const string AppExe = "SerialMonitor.exe";
 
     [STAThread]
     private static void Main()
@@ -18,7 +18,7 @@ internal static class Program
         {
             string root = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SerialPlotter", "App");
+                "SerialMonitor", "App");
             string marker = Path.Combine(root, "version.txt");
 
             if (File.Exists(marker) && File.ReadAllText(marker).Trim() != Version)
@@ -42,8 +42,8 @@ internal static class Program
         {
             Log(ex);
             MessageBox.Show(
-                "Не удалось запустить Serial Plotter:\n" + ex.Message,
-                "Serial Plotter",
+                "Не удалось запустить Serial monitor:\n" + ex.Message,
+                "Serial monitor",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
@@ -51,7 +51,7 @@ internal static class Program
 
     private static void CloseRunningApp()
     {
-        foreach (var process in System.Diagnostics.Process.GetProcessesByName("SerialPlotter"))
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("SerialMonitor"))
         {
             try
             {
@@ -90,7 +90,7 @@ internal static class Program
         {
             string dir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SerialPlotter");
+                "SerialMonitor");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "sfx.log"),
                 $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ex}{Environment.NewLine}");

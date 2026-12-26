@@ -1,4 +1,4 @@
-# Serial Plotter — монитор COM-порта и построитель графиков
+# Serial monitor — монитор COM-порта и построитель графиков
 
 *[English version](README.en.md)*
 
@@ -19,33 +19,33 @@
 
 ```powershell
 # сборка
-dotnet build Blazor\SerialPlotter.Blazor.csproj -c Release
+dotnet build Blazor\SerialMonitor.Blazor.csproj -c Release
 
 # запуск (MAUI Blazor Hybrid, окно Windows)
-dotnet run --project Blazor\SerialPlotter.Blazor.csproj -c Release
+dotnet run --project Blazor\SerialMonitor.Blazor.csproj -c Release
 ```
 
 Готовая самодостаточная сборка (без установленного .NET на целевой машине):
 
 ```powershell
-dotnet publish Blazor\SerialPlotter.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
+dotnet publish Blazor\SerialMonitor.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
 ```
 
-Результат — `Blazor\publish\SerialPlotter.exe` рядом с DLL и ресурсами MAUI / Windows App SDK.
+Результат — `Blazor\publish\SerialMonitor.exe` рядом с DLL и ресурсами MAUI / Windows App SDK.
 
 ### Один файл (SFX-лаунчер)
 
 Штатный `PublishSingleFile` для MAUI/WinUI не используется: такой exe падает с SxS-ошибкой.
 Вместо него собирается SFX-лаунчер на .NET Framework 4.7.2, который при первом запуске
-распаковывает self-contained приложение в `%LOCALAPPDATA%\SerialPlotter\App`.
+распаковывает self-contained приложение в `%LOCALAPPDATA%\SerialMonitor\App`.
 
 ```powershell
-dotnet publish Blazor\SerialPlotter.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
+dotnet publish Blazor\SerialMonitor.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
 Compress-Archive -Path Blazor\publish\* -DestinationPath Blazor\tools\sfxstub\app.zip -Force
 dotnet build Blazor\tools\sfxstub\sfxstub.csproj -c Release
 ```
 
-Готовый один файл: `Blazor\tools\sfxstub\bin\Release\net472\SerialPlotter.exe`.
+Готовый один файл: `Blazor\tools\sfxstub\bin\Release\net472\SerialMonitor.exe`.
 
 ## Как пользоваться
 
@@ -146,24 +146,26 @@ void loop() {
 
 ## Настройки
 
-Сохраняются в `%AppData%\SerialPlotter\settings.json`: порт, бодрейт, тема, язык, выбор оси X, частота дискретизации, окно FFT, сглаживание, полярный хвост, DTR, кодировка порта и параметры каналов (имя, цвет, видимость, толщина, линия, сглаживание).
+Сохраняются в `%AppData%\SerialMonitor\settings.json`: порт, бодрейт, тема, язык, выбор оси X, частота дискретизации, окно FFT, сглаживание, полярный хвост, DTR, кодировка порта и параметры каналов (имя, цвет, видимость, толщина, линия, сглаживание).
+
+> **Переименование (v2.2.0):** приложение называется **Serial monitor** (как и репозиторий): exe — `SerialMonitor.exe`, SFX-распаковка — `%LOCALAPPDATA%\SerialMonitor\App`, настройки — `%AppData%\SerialMonitor\settings.json`. Старые `%AppData%\SerialPlotter\settings.json` и переменные окружения `SERIALPLOTTER_*` подхватываются автоматически как запасной вариант.
 
 ## Demo-режим для визуальной проверки
 
 ```powershell
-$env:SERIALPLOTTER_DEMO="Time"        # Time / Polar / ThreeD / Fft
-$env:SERIALPLOTTER_THEME="cyberpunk"  # light / dark / cyberpunk / winxp / anime
-$env:SERIALPLOTTER_CONSOLE="150"      # высота консоли, px
-.\Blazor\publish\SerialPlotter.exe
+$env:SERIALMONITOR_DEMO="Time"        # Time / Polar / ThreeD / Fft
+$env:SERIALMONITOR_THEME="cyberpunk"  # light / dark / cyberpunk / winxp / anime
+$env:SERIALMONITOR_CONSOLE="150"      # высота консоли, px
+.\Blazor\publish\SerialMonitor.exe
 ```
 
-Дополнительно: `SERIALPLOTTER_TOOLS=1` (открыть меню «Инструменты»), `SERIALPLOTTER_3D_TIME=0..3`, `SERIALPLOTTER_DEMO_CHANNELS=1..3`, `SERIALPLOTTER_MARKER_A` / `SERIALPLOTTER_MARKER_B`.
+Дополнительно: `SERIALMONITOR_TOOLS=1` (открыть меню «Инструменты»), `SERIALMONITOR_3D_TIME=0..3`, `SERIALMONITOR_DEMO_CHANNELS=1..3`, `SERIALMONITOR_MARKER_A` / `SERIALMONITOR_MARKER_B`.
 
 ## Структура проекта
 
 ```
 Blazor/
-  SerialPlotter.Blazor.csproj — MAUI Blazor Hybrid проект (net10.0-windows, System.IO.Ports)
+  SerialMonitor.Blazor.csproj — MAUI Blazor Hybrid проект (net10.0-windows, System.IO.Ports)
   MauiProgram.cs, App.xaml, MainPage.xaml, Root.razor, _Imports.razor
   Pages/Home.razor            — весь UI: тулбар, график, каналы, консоль, модальные окна
   Services/AppState.cs        — состояние приложения, COM-порт, симулятор, настройки

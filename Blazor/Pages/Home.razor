@@ -1,20 +1,20 @@
-@namespace SerialPlotter.Blazor.Pages
+@namespace SerialMonitor.Blazor.Pages
 @page "/"
 @using System.Globalization
 @inject AppState State
 @inject IJSRuntime JS
 @implements IDisposable
 
-<PageTitle>Serial Plotter</PageTitle>
+<PageTitle>Serial monitor</PageTitle>
 
 <div class="plotter-page">
     <header class="topbar">
         <div class="toolbar-row">
-            <div class="brand" title="Serial Plotter">
+            <div class="brand" title="Serial monitor">
                 <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M1.5 12.5h4l2.6-7.5 4.2 14 2.9-9.2 1.8 2.7h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                <span class="brand-name">Serial Plotter</span>
+                <span class="brand-name">Serial monitor</span>
             </div>
             <span class="toolbar-sep"></span>
 
@@ -640,9 +640,9 @@
         _rangeXMin = PlotSettings.XMin.ToString(CultureInfo.InvariantCulture);
         _rangeXMax = PlotSettings.XMax.ToString(CultureInfo.InvariantCulture);
         SyncFftRangeText();
-        if (int.TryParse(Environment.GetEnvironmentVariable("SERIALPLOTTER_CONSOLE"), out int consoleHeight))
+        if (int.TryParse(AppState.ReadEnv("CONSOLE"), out int consoleHeight))
             _consoleHeight = Math.Clamp(consoleHeight, 86, 520);
-        _toolsOpen = Environment.GetEnvironmentVariable("SERIALPLOTTER_TOOLS") == "1";
+        _toolsOpen = AppState.ReadEnv("TOOLS") == "1";
         _renderTimer = new Timer(_ => _ = InvokeAsync(RenderFrame), null, 0, 33);
     }
 

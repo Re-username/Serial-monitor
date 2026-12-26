@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
-using SerialPlotter.Blazor.Services;
+using SerialMonitor.Blazor.Services;
 
-namespace SerialPlotter.Blazor;
+namespace SerialMonitor.Blazor;
 
 public static class MauiProgram
 {

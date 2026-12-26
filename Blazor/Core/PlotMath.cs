@@ -1,4 +1,4 @@
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 public static class PlotMath
 {

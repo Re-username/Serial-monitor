@@ -2,9 +2,9 @@ using System.Globalization;
 using System.IO.Ports;
 using System.Text;
 using Microsoft.JSInterop;
-using SerialPlotter.Blazor.Core;
+using SerialMonitor.Blazor.Core;
 
-namespace SerialPlotter.Blazor.Services;
+namespace SerialMonitor.Blazor.Services;
 
 public sealed class AppState : IDisposable
 {
@@ -127,6 +127,11 @@ public sealed class AppState : IDisposable
 
     public static IReadOnlyList<int> Bauds => BaudRates;
 
+    // Переменные окружения demo-режима: новые SERIALMONITOR_* и (для совместимости) старые SERIALPLOTTER_*.
+    public static string? ReadEnv(string suffix) =>
+        Environment.GetEnvironmentVariable("SERIALMONITOR_" + suffix) ??
+        Environment.GetEnvironmentVariable("SERIALPLOTTER_" + suffix);
+
     public async Task RefreshPortsAsync()
     {
         string? previous = SelectedPort ?? Settings.Current.Port;
@@ -139,17 +144,17 @@ public sealed class AppState : IDisposable
 
     private void StartDemoFromEnvironment()
     {
-        string? demo = Environment.GetEnvironmentVariable("SERIALPLOTTER_DEMO");
+        string? demo = ReadEnv("DEMO");
         if (string.IsNullOrWhiteSpace(demo))
             return;
 
-        string? theme = Environment.GetEnvironmentVariable("SERIALPLOTTER_THEME");
+        string? theme = ReadEnv("THEME");
         if (!string.IsNullOrWhiteSpace(theme))
             ApplyTheme(theme);
 
         if (Enum.TryParse(demo, ignoreCase: true, out PlotMode mode))
             Mode = mode;
-        if (int.TryParse(Environment.GetEnvironmentVariable("SERIALPLOTTER_3D_TIME"), out int timeAxis))
+        if (int.TryParse(ReadEnv("3D_TIME"), out int timeAxis))
             Time3DAxis = Math.Clamp(timeAxis, 0, 3);
 
         Sim.Channels.Clear();
@@ -160,13 +165,13 @@ public sealed class AppState : IDisposable
             new() { Name = "Z", Wave = WaveKind.Saw, Frequency = 0.6, Amplitude = 0.6 },
         };
         int channelCount = demoChannels.Count;
-        if (int.TryParse(Environment.GetEnvironmentVariable("SERIALPLOTTER_DEMO_CHANNELS"), out int requestedCount))
+        if (int.TryParse(ReadEnv("DEMO_CHANNELS"), out int requestedCount))
             channelCount = Math.Clamp(requestedCount, 1, demoChannels.Count);
         Sim.Channels.AddRange(demoChannels.Take(channelCount));
 
-        if (double.TryParse(Environment.GetEnvironmentVariable("SERIALPLOTTER_MARKER_A"), out double markerA))
+        if (double.TryParse(ReadEnv("MARKER_A"), out double markerA))
             PlotSettings.MarkerA = markerA;
-        if (double.TryParse(Environment.GetEnvironmentVariable("SERIALPLOTTER_MARKER_B"), out double markerB))
+        if (double.TryParse(ReadEnv("MARKER_B"), out double markerB))
             PlotSettings.MarkerB = markerB;
 
         PlotSettings.SampleRate = 50;

@@ -1,4 +1,4 @@
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 public enum FftWindowKind
 {

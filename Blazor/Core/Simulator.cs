@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 public enum WaveKind
 {

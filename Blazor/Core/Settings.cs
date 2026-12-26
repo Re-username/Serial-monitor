@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 public static class Settings
 {
@@ -43,14 +43,20 @@ public static class Settings
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "SerialMonitor", "settings.json");
+
+    // Настройки прежней версии с именем SerialPlotter — читаем один раз, если новых ещё нет.
+    private static string LegacyFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "SerialPlotter", "settings.json");
 
     public static void Load()
     {
         try
         {
-            if (File.Exists(FilePath))
-                Current = JsonSerializer.Deserialize<Data>(File.ReadAllText(FilePath)) ?? new Data();
+            string path = File.Exists(FilePath) ? FilePath : LegacyFilePath;
+            if (File.Exists(path))
+                Current = JsonSerializer.Deserialize<Data>(File.ReadAllText(path)) ?? new Data();
         }
         catch { }
     }

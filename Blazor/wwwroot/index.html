@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Serial Plotter</title>
+    <title>Serial monitor</title>
     <base href="./" />
     <script>
         // Единственный список тем. Класс на <html> ставится до отрисовки (анти-вспышка):
@@ -12,7 +12,7 @@
         window.spThemes = ["light", "dark", "cyberpunk", "winxp", "anime"];
         (function () {
             var theme = null;
-            try { theme = localStorage.getItem("serialplotter-theme"); } catch (e) { }
+            try { theme = localStorage.getItem("serialmonitor-theme"); } catch (e) { }
             if (window.spThemes.indexOf(theme) < 0) theme = "cyberpunk";
             if (theme !== "light") document.documentElement.classList.add(theme);
         })();
@@ -25,7 +25,7 @@
     <div id="app">
         <div class="loading-screen">
             <div class="spinner"></div>
-            <div>Загрузка Serial Plotter…</div>
+            <div>Загрузка Serial monitor…</div>
             <pre id="boot-error"></pre>
         </div>
     </div>

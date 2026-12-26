@@ -1,4 +1,4 @@
-# Serial Plotter — COM port monitor and live plotter
+# Serial monitor — COM port monitor and live plotter
 
 *[Русская версия](README.md)*
 
@@ -19,33 +19,33 @@ time / XY plot, polar mode, 3D trajectory and FFT spectrum.
 
 ```powershell
 # build
-dotnet build Blazor\SerialPlotter.Blazor.csproj -c Release
+dotnet build Blazor\SerialMonitor.Blazor.csproj -c Release
 
 # run
-dotnet run --project Blazor\SerialPlotter.Blazor.csproj -c Release
+dotnet run --project Blazor\SerialMonitor.Blazor.csproj -c Release
 ```
 
 Self-contained distribution build (no .NET required on the target machine):
 
 ```powershell
-dotnet publish Blazor\SerialPlotter.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
+dotnet publish Blazor\SerialMonitor.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
 ```
 
-The result is `Blazor\publish\SerialPlotter.exe` next to the MAUI / Windows App SDK DLLs and resources.
+The result is `Blazor\publish\SerialMonitor.exe` next to the MAUI / Windows App SDK DLLs and resources.
 
 ### Single-file SFX launcher
 
 The stock `PublishSingleFile` is not used for MAUI/WinUI (it fails with an SxS error). Instead a small
-.NET Framework 4.7.2 SFX launcher extracts the self-contained app to `%LOCALAPPDATA%\SerialPlotter\App`
+.NET Framework 4.7.2 SFX launcher extracts the self-contained app to `%LOCALAPPDATA%\SerialMonitor\App`
 on first run.
 
 ```powershell
-dotnet publish Blazor\SerialPlotter.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
+dotnet publish Blazor\SerialMonitor.Blazor.csproj -c Release -r win-x64 --self-contained true -o Blazor\publish
 Compress-Archive -Path Blazor\publish\* -DestinationPath Blazor\tools\sfxstub\app.zip -Force
 dotnet build Blazor\tools\sfxstub\sfxstub.csproj -c Release
 ```
 
-Single-file output: `Blazor\tools\sfxstub\bin\Release\net472\SerialPlotter.exe`.
+Single-file output: `Blazor\tools\sfxstub\bin\Release\net472\SerialMonitor.exe`.
 
 ## Usage
 
@@ -101,20 +101,20 @@ so inputs, selects, menus, toggles and scrollbars match every theme. New channel
 ## Demo mode for visual checks
 
 ```powershell
-$env:SERIALPLOTTER_DEMO="Time"        # Time / Polar / ThreeD / Fft
-$env:SERIALPLOTTER_THEME="cyberpunk"  # light / dark / cyberpunk / winxp / anime
-$env:SERIALPLOTTER_CONSOLE="150"      # console height in px
-.\Blazor\publish\SerialPlotter.exe
+$env:SERIALMONITOR_DEMO="Time"        # Time / Polar / ThreeD / Fft
+$env:SERIALMONITOR_THEME="cyberpunk"  # light / dark / cyberpunk / winxp / anime
+$env:SERIALMONITOR_CONSOLE="150"      # console height in px
+.\Blazor\publish\SerialMonitor.exe
 ```
 
-Extra variables: `SERIALPLOTTER_TOOLS=1`, `SERIALPLOTTER_3D_TIME=0..3`, `SERIALPLOTTER_DEMO_CHANNELS=1..3`,
-`SERIALPLOTTER_MARKER_A`, `SERIALPLOTTER_MARKER_B`.
+Extra variables: `SERIALMONITOR_TOOLS=1`, `SERIALMONITOR_3D_TIME=0..3`, `SERIALMONITOR_DEMO_CHANNELS=1..3`,
+`SERIALMONITOR_MARKER_A`, `SERIALMONITOR_MARKER_B`.
 
 ## Project layout
 
 ```
 Blazor/
-  SerialPlotter.Blazor.csproj — MAUI Blazor Hybrid project (net10.0-windows, System.IO.Ports)
+  SerialMonitor.Blazor.csproj — MAUI Blazor Hybrid project (net10.0-windows, System.IO.Ports)
   Pages/Home.razor            — the whole UI: toolbar, plot, channels, console, dialogs
   Services/AppState.cs        — app state, serial port, simulator, settings persistence
   Services/ExportService.cs   — SVG/PNG/CSV save dialogs
@@ -128,4 +128,6 @@ Blazor/
   screenshots/                — visual check screenshots
 ```
 
-Settings are saved to `%AppData%\SerialPlotter\settings.json`.
+Settings are saved to `%AppData%\SerialMonitor\settings.json`.
+
+> **Rename (v2.2.0):** the app is now called **Serial monitor** (matching the repository): exe `SerialMonitor.exe`, SFX extraction to `%LOCALAPPDATA%\SerialMonitor\App`, settings in `%AppData%\SerialMonitor\settings.json`. Legacy `%AppData%\SerialPlotter\settings.json` and `SERIALPLOTTER_*` demo environment variables are still accepted as a fallback.

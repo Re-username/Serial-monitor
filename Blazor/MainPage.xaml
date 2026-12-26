@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:SerialPlotter.Blazor"
-             x:Class="SerialPlotter.Blazor.MainPage"
+             xmlns:local="clr-namespace:SerialMonitor.Blazor"
+             x:Class="SerialMonitor.Blazor.MainPage"
              BackgroundColor="#000000">
     <BlazorWebView HostPage="wwwroot/index.html">
         <BlazorWebView.RootComponents>

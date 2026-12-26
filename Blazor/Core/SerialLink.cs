@@ -1,7 +1,7 @@
 using System.IO.Ports;
 using System.Text;
 
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 public sealed class SerialLink : IDisposable
 {

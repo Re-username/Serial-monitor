@@ -1,4 +1,4 @@
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 // Порядок значений сохранён для совместимости со старым settings.json:
 // 0 = Dark, 1 = Light, 2 = Cyberpunk, 3 = WinXp, 4 = Anime.

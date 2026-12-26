@@ -1,7 +1,7 @@
 using Microsoft.Maui.Platform;
 using Windows.Storage.Pickers;
 
-namespace SerialPlotter.Blazor.Services;
+namespace SerialMonitor.Blazor.Services;
 
 public static class ExportService
 {

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 public static class DataHub
 {

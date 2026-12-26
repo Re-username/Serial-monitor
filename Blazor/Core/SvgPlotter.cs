@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace SerialPlotter.Blazor.Core;
+namespace SerialMonitor.Blazor.Core;
 
 public enum PlotMode
 {
@@ -74,7 +74,7 @@ public static class SvgPlotter
     public static string RenderSvg(PlotContext context)
     {
         var sb = new StringBuilder(128 * 1024);
-        sb.Append($"<svg class=\"plot-svg\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {Width} {Height}\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\"Serial Plotter graph\">");
+        sb.Append($"<svg class=\"plot-svg\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {Width} {Height}\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\"Serial monitor graph\">");
         sb.Append($"<rect width=\"{Width}\" height=\"{Height}\" fill=\"{Theme.PlotBackground}\"/>");
 
         switch (context.Mode)

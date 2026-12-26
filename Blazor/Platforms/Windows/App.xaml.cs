@@ -1,4 +1,4 @@
-namespace SerialPlotter.Blazor.WinUI;
+namespace SerialMonitor.Blazor.WinUI;
 
 public partial class App : MauiWinUIApplication
 {

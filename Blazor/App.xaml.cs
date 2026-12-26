@@ -1,4 +1,4 @@
-namespace SerialPlotter.Blazor;
+namespace SerialMonitor.Blazor;
 
 public partial class App : Application
 {
@@ -10,7 +10,7 @@ public partial class App : Application
     protected override Window CreateWindow(IActivationState? activationState) =>
         new(new MainPage())
         {
-            Title = "Serial Plotter",
+            Title = "Serial monitor",
             Width = 1280,
             Height = 760,
             MinimumWidth = 920,
