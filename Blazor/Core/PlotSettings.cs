@@ -15,6 +15,7 @@ public static class PlotSettings
 
     public static double SampleRate = 50;
     public static bool FftLog = true;
+    public static bool FftNotes = true;
     public static FftWindowKind FftWindow = FftWindowKind.Hann;
 
     public static SmoothKind GlobalSmooth = SmoothKind.None;

@@ -1,12 +1,53 @@
-window.spSetTheme = function (theme) {
-    document.documentElement.className = "theme-" + theme;
-    try { localStorage.setItem("serialplotter-theme", theme); } catch (e) { }
-};
+window.spThemes = ["light", "dark", "cyberpunk", "winxp", "anime"];
 
-window.spGetTheme = function () {
-    try { return localStorage.getItem("serialplotter-theme") || "cyberpunk"; }
-    catch (e) { return "cyberpunk"; }
-};
+(function () {
+    "use strict";
+
+    function normalizeTheme(theme) {
+        return (window.spThemes || []).indexOf(theme) >= 0 ? theme : "cyberpunk";
+    }
+
+    function applyThemeClass(theme) {
+        theme = normalizeTheme(theme);
+        var list = document.documentElement.classList;
+        (window.spThemes || []).forEach(function (name) { list.remove(name); });
+        if (theme !== "light") list.add(theme);
+        return theme;
+    }
+
+    window.spSetTheme = function (theme) {
+        theme = applyThemeClass(theme);
+        try { localStorage.setItem("serialplotter-theme", theme); } catch (e) { }
+    };
+
+    window.spGetTheme = function () {
+        try { return normalizeTheme(localStorage.getItem("serialplotter-theme")); }
+        catch (e) { return "cyberpunk"; }
+    };
+
+    // Синхронизация темы, если открыто несколько окон приложения.
+    window.addEventListener("storage", function (e) {
+        if (e.key === "serialplotter-theme" && e.newValue) applyThemeClass(e.newValue);
+    });
+
+    // Закрытие выпадающих меню по клику вне меню и после выбора пункта.
+    document.addEventListener("click", function (e) {
+        var target = e.target;
+        var inside = target && target.closest ? target.closest("details.menu") : null;
+        var opened = document.querySelectorAll("details.menu[open]");
+        for (var i = 0; i < opened.length; i++) {
+            if (opened[i] !== inside) opened[i].removeAttribute("open");
+        }
+        if (inside && target.closest(".menu-panel button")) {
+            setTimeout(function () { inside.removeAttribute("open"); }, 0);
+        }
+    });
+
+    window.spCloseMenus = function () {
+        var opened = document.querySelectorAll("details.menu[open]");
+        for (var i = 0; i < opened.length; i++) opened[i].removeAttribute("open");
+    };
+})();
 
 window.spSvgToPngDataUrl = async function (svgText, width, height) {
     const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
@@ -80,6 +121,49 @@ window.spPlotWheel = (function () {
     };
 })();
 
+// Сообщает .NET фактический размер области графика, чтобы SVG-вьюпорт совпадал с контейнером
+// (текст на графике не растягивается и нижняя ось не обрезается).
+window.spPlotResize = (function () {
+    let observer = null;
+    let element = null;
+    let reference = null;
+    let lastWidth = 0;
+    let lastHeight = 0;
+    function report() {
+        if (!element || !reference) return;
+        const width = Math.round(element.clientWidth);
+        const height = Math.round(element.clientHeight);
+        if (width < 10 || height < 10) return;
+        if (width === lastWidth && height === lastHeight) return;
+        lastWidth = width;
+        lastHeight = height;
+        reference.invokeMethodAsync("OnPlotResize", width, height);
+    }
+    return {
+        init: function (plotElement, dotNetReference) {
+            this.dispose();
+            element = plotElement;
+            reference = dotNetReference;
+            lastWidth = 0;
+            lastHeight = 0;
+            if (typeof ResizeObserver !== "undefined") {
+                observer = new ResizeObserver(report);
+                observer.observe(element);
+            } else {
+                window.addEventListener("resize", report);
+            }
+            report();
+        },
+        dispose: function () {
+            if (observer) observer.disconnect();
+            window.removeEventListener("resize", report);
+            observer = null;
+            element = null;
+            reference = null;
+        }
+    };
+})();
+
 window.spHotkeys = (function () {
     let reference = null;
     const handledKeys = new Set([
@@ -93,6 +177,7 @@ window.spHotkeys = (function () {
         return tag === "input" || tag === "select" || tag === "textarea" || target.isContentEditable;
     }
     function onKeyDown(event) {
+        if (event.key === "Escape" && window.spCloseMenus) window.spCloseMenus();
         if (!reference || !handledKeys.has(event.key)) return;
         if (isEditing(event.target) && event.key !== "F1" && event.key !== "F12" && event.key !== "Escape")
             return;

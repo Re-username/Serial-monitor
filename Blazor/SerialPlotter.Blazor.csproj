@@ -9,13 +9,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableDefaultCssItems>false</EnableDefaultCssItems>
+    <!-- tools/ contains a separate .NET Framework SFX launcher project; screenshots/ are docs only.
+         Without this the MAUI project globs tools/**/*.cs and fails with duplicate assembly attributes. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools\**;screenshots\**</DefaultItemExcludes>
 
     <ApplicationTitle>Serial Plotter</ApplicationTitle>
     <ApplicationId>com.serialplotter.app</ApplicationId>
     <AssemblyName>SerialPlotter</AssemblyName>
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
-    <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>2.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
 
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>

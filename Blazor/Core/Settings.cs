@@ -25,6 +25,7 @@ public static class Settings
         public int XIndex { get; set; } = -1;
         public double SampleRate { get; set; } = 50;
         public bool FftLog { get; set; } = true;
+        public bool FftNotes { get; set; } = true;
         public int FftWindow { get; set; } = (int)FftWindowKind.Hann;
         public int GlobalSmooth { get; set; }
         public int GlobalSmoothWindow { get; set; } = 9;

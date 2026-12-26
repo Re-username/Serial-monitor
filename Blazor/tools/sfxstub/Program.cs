@@ -8,7 +8,7 @@ namespace SfxStub;
 
 internal static class Program
 {
-    private const string Version = "2.0.0";
+    private const string Version = "2.1.0";
     private const string AppExe = "SerialPlotter.exe";
 
     [STAThread]

@@ -78,7 +78,7 @@ public sealed class AppState : IDisposable
 
         Settings.Load();
         Lang.English = Settings.Current.Language == 1;
-        Theme.Kind = (ThemeKind)Math.Clamp(Settings.Current.Theme, 0, 2);
+        Theme.Kind = (ThemeKind)Math.Clamp(Settings.Current.Theme, 0, 4);
         ThemeName = Theme.CssName;
         DtrReset = Settings.Current.DtrReset;
         PortEncoding = Settings.Current.PortEncoding;
@@ -86,6 +86,7 @@ public sealed class AppState : IDisposable
         XIndex = Settings.Current.XIndex;
         PlotSettings.SampleRate = Math.Clamp(Settings.Current.SampleRate, 1, 1_000_000);
         PlotSettings.FftLog = Settings.Current.FftLog;
+        PlotSettings.FftNotes = Settings.Current.FftNotes;
         PlotSettings.FftWindow = (FftWindowKind)Math.Clamp(Settings.Current.FftWindow, 0, 4);
         PlotSettings.GlobalSmooth = (SmoothKind)Math.Clamp(Settings.Current.GlobalSmooth, 0, 4);
         PlotSettings.GlobalSmoothWindow = Math.Clamp(Settings.Current.GlobalSmoothWindow, 3, 501);
@@ -389,20 +390,15 @@ public sealed class AppState : IDisposable
     public void SetTheme(string theme, IJSRuntime js)
     {
         ApplyTheme(theme);
-        _ = js.InvokeVoidAsync("spSetTheme", theme);
+        _ = js.InvokeVoidAsync("spSetTheme", ThemeName);
         ScheduleSave();
         Changed?.Invoke();
     }
 
     private void ApplyTheme(string theme)
     {
-        ThemeName = theme;
-        Theme.Kind = theme switch
-        {
-            "dark" => ThemeKind.Dark,
-            "light" => ThemeKind.Light,
-            _ => ThemeKind.Cyberpunk,
-        };
+        Theme.Kind = Theme.FromName(theme);
+        ThemeName = Theme.CssName;
     }
 
     public void SetLanguage(bool english)
@@ -430,6 +426,7 @@ public sealed class AppState : IDisposable
         settings.DtrReset = DtrReset;
         settings.PortEncoding = PortEncoding;
         settings.FftLog = PlotSettings.FftLog;
+        settings.FftNotes = PlotSettings.FftNotes;
         settings.GlobalSmooth = (int)PlotSettings.GlobalSmooth;
         settings.GlobalSmoothWindow = PlotSettings.GlobalSmoothWindow;
         settings.PolarTrail = PlotSettings.PolarTrail;

@@ -8,5 +8,12 @@ public partial class App : Application
     }
 
     protected override Window CreateWindow(IActivationState? activationState) =>
-        new(new MainPage()) { Title = "Serial Plotter" };
+        new(new MainPage())
+        {
+            Title = "Serial Plotter",
+            Width = 1280,
+            Height = 760,
+            MinimumWidth = 920,
+            MinimumHeight = 600,
+        };
 }

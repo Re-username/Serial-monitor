@@ -40,9 +40,33 @@ public sealed class PlotContext
 
 public static class SvgPlotter
 {
-    public const int Width = 1000;
-    public const int Height = 600;
-    public static readonly PlotRect Plot = new(70, 25, 900, 480);
+    public const int DefaultWidth = 1000;
+    public const int DefaultHeight = 600;
+
+    // Размер viewBox подгоняется под фактический размер контейнера (ResizeObserver -> OnPlotResize),
+    // поэтому текст на графике не растягивается и не обрезается снизу.
+    public static int Width { get; private set; } = DefaultWidth;
+    public static int Height { get; private set; } = DefaultHeight;
+    public static PlotRect Plot { get; private set; } = Layout(DefaultWidth, DefaultHeight);
+
+    public static void SetSize(double width, double height)
+    {
+        int w = Math.Clamp((int)Math.Round(width), 320, 4000);
+        int h = Math.Clamp((int)Math.Round(height), 160, 3000);
+        if (w == Width && h == Height)
+            return;
+        Width = w;
+        Height = h;
+        Plot = Layout(w, h);
+    }
+
+    private static PlotRect Layout(int width, int height)
+    {
+        const double left = 58, right = 18, top = 18, bottom = 54;
+        return new PlotRect(left, top,
+            Math.Max(120, width - left - right),
+            Math.Max(80, height - top - bottom));
+    }
 
     private static string F(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     private static string I(double value) => value.ToString(CultureInfo.InvariantCulture);
@@ -50,7 +74,7 @@ public static class SvgPlotter
     public static string RenderSvg(PlotContext context)
     {
         var sb = new StringBuilder(128 * 1024);
-        sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {Width} {Height}\" preserveAspectRatio=\"none\">");
+        sb.Append($"<svg class=\"plot-svg\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {Width} {Height}\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\"Serial Plotter graph\">");
         sb.Append($"<rect width=\"{Width}\" height=\"{Height}\" fill=\"{Theme.PlotBackground}\"/>");
 
         switch (context.Mode)
@@ -71,7 +95,7 @@ public static class SvgPlotter
 
         if (context.Selection is { } selection && selection.Width > 0 && selection.Height > 0)
         {
-            sb.Append($"<rect x=\"{F(selection.Left)}\" y=\"{F(selection.Top)}\" width=\"{F(selection.Width)}\" height=\"{F(selection.Height)}\" fill=\"none\" stroke=\"#00e5ff\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/>");
+            sb.Append($"<rect x=\"{F(selection.Left)}\" y=\"{F(selection.Top)}\" width=\"{F(selection.Width)}\" height=\"{F(selection.Height)}\" fill=\"none\" stroke=\"{Theme.MarkerA}\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/>");
         }
 
         sb.Append("</svg>");
@@ -200,8 +224,8 @@ public static class SvgPlotter
             if (edgeX >= xmin && edgeX <= xmax)
             {
                 double sx = X(edgeX, xmin, xmax, rect);
-                sb.Append(Line(sx, rect.Top, sx, rect.Bottom, "#ff9f1a", 1));
-                Text(sb, sx - 4, rect.Top + 14, Lang.T("сейчас", "live"), "#ff9f1a", 11, "end");
+                sb.Append(Line(sx, rect.Top, sx, rect.Bottom, Theme.LiveMarker, 1));
+                Text(sb, sx - 4, rect.Top + 14, Lang.T("сейчас", "live"), Theme.LiveMarker, 11, "end");
             }
         }
 
@@ -257,21 +281,21 @@ public static class SvgPlotter
             Text(sb, x + 4, rect.Top + 16, name, color, 12);
         }
 
-        Marker(markerA, "A", "#00e5ff");
+        Marker(markerA, "A", Theme.MarkerA);
         if (PlotSettings.MarkerB is not { } markerB)
             return;
 
-        Marker(markerB, "B", "#ff2bd6");
+        Marker(markerB, "B", Theme.MarkerB);
         double dt = Math.Abs(markerB - markerA);
         double ms = dt / Math.Max(PlotSettings.SampleRate, 1e-6) * 1000;
         double left = X(Math.Min(markerA, markerB), xmin, xmax, rect);
         double right = X(Math.Max(markerA, markerB), xmin, xmax, rect);
         double y = rect.Top + 28;
-        sb.Append(Line(left, y, right, y, "#f4f45c", 1));
-        sb.Append(Line(left, y - 5, left, y + 5, "#f4f45c", 1));
-        sb.Append(Line(right, y - 5, right, y + 5, "#f4f45c", 1));
+        sb.Append(Line(left, y, right, y, Theme.MarkerDelta, 1));
+        sb.Append(Line(left, y - 5, left, y + 5, Theme.MarkerDelta, 1));
+        sb.Append(Line(right, y - 5, right, y + 5, Theme.MarkerDelta, 1));
         Text(sb, (left + right) / 2, y - 7,
-            $"Δt = {F(dt)} {Lang.T("точ.", "pts")} / {F(ms)} {Lang.T("мс", "ms")}", "#f4f45c", 11, "middle");
+            $"Δt = {F(dt)} {Lang.T("точ.", "pts")} / {F(ms)} {Lang.T("мс", "ms")}", Theme.MarkerDelta, 11, "middle");
 
         int indexA = NearestIndex(markerA, xs, channels.Max(c => DataHub.Snapshot(c).Length));
         int indexB = NearestIndex(markerB, xs, channels.Max(c => DataHub.Snapshot(c).Length));
@@ -286,9 +310,9 @@ public static class SvgPlotter
         {
             double boxWidth = Math.Min(360, 24 + values.Max(v => v.Length) * 6.4);
             double boxHeight = values.Count * 15 + 10;
-            sb.Append($"<rect x=\"{F(rect.Left + 8)}\" y=\"{F(rect.Top + 42)}\" width=\"{F(boxWidth)}\" height=\"{F(boxHeight)}\" rx=\"4\" fill=\"{Theme.PlotBackground}\" opacity=\"0.9\" stroke=\"#f4f45c\"/>");
+            sb.Append($"<rect x=\"{F(rect.Left + 8)}\" y=\"{F(rect.Top + 42)}\" width=\"{F(boxWidth)}\" height=\"{F(boxHeight)}\" rx=\"4\" fill=\"{Theme.PlotBackground}\" opacity=\"0.9\" stroke=\"{Theme.MarkerDelta}\"/>");
             for (int i = 0; i < values.Count; i++)
-                Text(sb, rect.Left + 16, rect.Top + 58 + i * 15, values[i], "#f4f45c", 10.5);
+                Text(sb, rect.Left + 16, rect.Top + 58 + i * 15, values[i], Theme.MarkerDelta, 10.5);
         }
     }
 
@@ -617,15 +641,90 @@ public static class SvgPlotter
                 peak = k;
         double peakHz = sampleRate / 2.0 * peak / (magnitude.Length - 1);
         string peakDb = log ? $", {20 * Math.Log10(Math.Max(magnitude[peak], 1e-12)):F0} {Lang.T("дБ", "dB")}" : "";
-        Text(sb, rect.Left + 10, rect.Top + 20,
-            $"{Escape(channel.Name)}: {Lang.T("пик", "peak")} {peakHz:0.##} {Lang.T("Гц", "Hz")}{peakDb}",
-            channel.Color, 13, weight: 700);
-        Text(sb, rect.Left + 10, rect.Top + 39,
-            $"FFT {n} {Lang.T("точек", "pts")}, Δf = {sampleRate / n:0.###} {Lang.T("Гц", "Hz")}   " +
-            (log ? Lang.T("логарифмическая шкала", "logarithmic scale") : Lang.T("линейная шкала", "linear scale")),
-            Theme.Text, 11);
+        string peakLabel = $"{Escape(channel.Name)}: {Lang.T("пик", "peak")} {peakHz:0.##} {Lang.T("Гц", "Hz")}{peakDb}";
+        string infoLabel = $"FFT {n} {Lang.T("точек", "pts")}, Δf = {sampleRate / n:0.###} {Lang.T("Гц", "Hz")}   " +
+            (log ? Lang.T("логарифмическая шкала", "logarithmic scale") : Lang.T("линейная шкала", "linear scale"));
+        // Подложка под подписями, чтобы линия спектра не перекрывала текст.
+        double boxW = Math.Min(rect.Width - 8, Math.Max(peakLabel.Length * 7.6, infoLabel.Length * 6.1) + 16);
+        sb.Append($"<rect x=\"{F(rect.Left + 4)}\" y=\"{F(rect.Top + 4)}\" width=\"{F(boxW)}\" height=\"46\" rx=\"4\" fill=\"{Theme.PlotBackground}\" opacity=\"0.86\" stroke=\"{Theme.Grid}\"/>");
+        Text(sb, rect.Left + 10, rect.Top + 20, peakLabel, channel.Color, 13, weight: 700);
+        Text(sb, rect.Left + 10, rect.Top + 39, infoLabel, Theme.Text, 11);
+
+        if (PlotSettings.FftNotes)
+            DrawNoteScale(sb, rect, sampleRate / 2.0, peakHz, channel.Color);
 
         SetLast(0, sampleRate / 2, ymin, ymax);
+    }
+
+    private static readonly string[] NoteNames = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+
+    private static double NoteFrequency(int midi) => 440.0 * Math.Pow(2.0, (midi - 69) / 12.0);
+
+    private static string NoteLabel(int midi) => NoteNames[midi % 12] + (midi / 12 - 1).ToString(CultureInfo.InvariantCulture);
+
+    // Нотная шкала под осью частот: риски для каждой ноты в диапазоне 0..Найквист,
+    // подписи (C, C#, D, … с октавой) — с минимальным шагом, чтобы не налезали друг на друга.
+    // Нота, ближайшая к пику спектра, выделяется цветом канала.
+    private static void DrawNoteScale(StringBuilder sb, PlotRect rect, double nyquist, double peakHz, string accent)
+    {
+        if (nyquist <= 0)
+            return;
+
+        const int maxMidi = 139; // до C#10 (~17.7 кГц)
+        double ToX(double hz) => rect.Left + rect.Width * hz / nyquist;
+
+        int nearestNote = -1;
+        double nearestDistance = double.MaxValue;
+        double lastTickX = double.NegativeInfinity;
+        for (int midi = 0; midi <= maxMidi; midi++)
+        {
+            double hz = NoteFrequency(midi);
+            if (hz > nyquist)
+                break;
+            double x = ToX(hz);
+            if (x - lastTickX >= 5)
+            {
+                sb.Append(Line(x, rect.Bottom, x, rect.Bottom + 4, Theme.Axis, 1));
+                lastTickX = x;
+            }
+            double distance = Math.Abs(hz - peakHz);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearestNote = midi;
+            }
+        }
+
+        string peakNoteLabel = nearestNote >= 0 ? NoteLabel(nearestNote) : "";
+        double peakHalf = peakNoteLabel.Length * 3.1 + 3;
+        double peakLabelX = nearestNote >= 0
+            ? Math.Clamp(ToX(NoteFrequency(nearestNote)), rect.Left + peakHalf + 2, rect.Right - peakHalf - 2)
+            : double.NegativeInfinity;
+
+        double lastLabelRight = double.NegativeInfinity;
+        for (int midi = 0; midi <= maxMidi; midi++)
+        {
+            double hz = NoteFrequency(midi);
+            if (hz > nyquist)
+                break;
+            double x = ToX(hz);
+            bool isPeak = midi == nearestNote;
+            if (!isPeak && (x < rect.Left + 12 || x > rect.Right - 14))
+                continue;
+            string label = NoteLabel(midi);
+            double half = label.Length * 3.1 + 3;
+            if (!isPeak)
+            {
+                if (x - half < lastLabelRight)
+                    continue;
+                // Оставляем место для выделенной ноты пика, даже если она левее/правее в очереди.
+                if (nearestNote > midi && x + half > peakLabelX - peakHalf)
+                    continue;
+            }
+            Text(sb, isPeak ? peakLabelX : x, rect.Bottom + 41, label,
+                isPeak ? accent : Theme.Text, isPeak ? 11.5 : 10.5, "middle", isPeak ? 700 : 400);
+            lastLabelRight = Math.Max(lastLabelRight, isPeak ? peakLabelX + peakHalf : x + half);
+        }
     }
 
     private static string TimePath(double[] data, double xmin, double xmax, double ymin, double ymax, PlotRect rect)

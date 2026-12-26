@@ -10,153 +10,228 @@
 <div class="plotter-page">
     <header class="topbar">
         <div class="toolbar-row">
-            <div class="brand"><span class="brand-mark"></span><span>Serial Plotter</span></div>
+            <div class="brand" title="Serial Plotter">
+                <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M1.5 12.5h4l2.6-7.5 4.2 14 2.9-9.2 1.8 2.7h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="brand-name">Serial Plotter</span>
+            </div>
+            <span class="toolbar-sep"></span>
 
-            <span class="label">@T("Порт", "Port")</span>
-            <select class="field" value="@State.SelectedPort" @onchange="OnPortChanged" style="min-width:112px">
-                @if (State.PortNames.Length == 0)
-                {
-                    <option value="">@T("нет портов", "no ports")</option>
-                }
-                @foreach (string port in State.PortNames)
-                {
-                    <option value="@port">@port</option>
-                }
-            </select>
-            <button class="btn" @onclick="RefreshPorts">⟳</button>
+            <div class="tool-group">
+                <span class="label">@T("Порт", "Port")</span>
+                <select class="field port-select" value="@State.SelectedPort" @onchange="OnPortChanged" title="@T("COM-порт", "Serial port")">
+                    @if (State.PortNames.Length == 0)
+                    {
+                        <option value="">@T("нет портов", "no ports")</option>
+                    }
+                    @foreach (string port in State.PortNames)
+                    {
+                        <option value="@port">@port</option>
+                    }
+                </select>
+                <button class="btn icon" @onclick="RefreshPorts" title="@T("Обновить список портов", "Refresh port list")">↻</button>
+            </div>
 
-            <span class="label">@T("Бодрейт", "Baud")</span>
-            <input class="field baud" @bind="State.BaudText" inputmode="numeric" />
-            <select class="field baud-preset" value="" @onchange="OnBaudSelected" title="@T("Типовые бодрейты", "Common baud rates")">
-                <option value="">▾</option>
-                @foreach (int baud in AppState.Bauds)
-                {
-                    <option value="@baud">@baud</option>
-                }
-            </select>
+            <div class="tool-group">
+                <span class="label">@T("Бодрейт", "Baud")</span>
+                <input class="field baud" @bind="State.BaudText" inputmode="numeric" title="@T("Скорость порта", "Port speed")" />
+                <details class="menu">
+                    <summary class="btn icon" title="@T("Типовые бодрейты", "Common baud rates")">▾</summary>
+                    <div class="menu-panel baud-panel">
+                        @foreach (int baud in AppState.Bauds)
+                        {
+                            <button type="button" @onclick="() => ApplyBaud(baud)">@baud</button>
+                        }
+                    </div>
+                </details>
+            </div>
 
-            <button class="btn primary" disabled="@State.Connecting" @onclick="ToggleConnect">
+            <button class="btn @(State.Serial.IsOpen ? "connected" : "primary")" disabled="@State.Connecting" @onclick="ToggleConnect">
                 @(State.Serial.IsOpen ? T("Отключить", "Disconnect") : T("Подключить", "Connect"))
             </button>
 
-            <span class="label">@T("Режим", "Mode")</span>
-            <select class="field" value="@State.Mode" @onchange="OnModeChanged">
-                <option value="Time">@T("Время", "Time")</option>
-                <option value="Polar">@T("Полярный", "Polar")</option>
-                <option value="ThreeD">3D</option>
-                <option value="Fft">FFT</option>
-            </select>
+            <span class="toolbar-spacer"></span>
 
-            <button class="btn" @onclick="() => State.ShowSimulator = true">@T("Симулятор", "Simulator")</button>
-            <button class="btn" @onclick="() => State.ShowChannels = !State.ShowChannels">@T("Каналы", "Channels")</button>
-            <button class="btn" @onclick="State.TogglePause">@(DataHub.Paused ? T("Продолжить", "Resume") : T("Пауза", "Pause"))</button>
+            <div class="status-pill @StatusClass" title="@State.Status">
+                <span class="status-dot"></span>
+                <span class="status-text">@State.Status</span>
+            </div>
+        </div>
+
+        <div class="toolbar-row secondary">
+            <div class="tool-group">
+                <span class="label">@T("Режим", "Mode")</span>
+                <select class="field mode-select" value="@State.Mode" @onchange="OnModeChanged">
+                    <option value="Time">@T("Время", "Time")</option>
+                    <option value="Polar">@T("Полярный", "Polar")</option>
+                    <option value="ThreeD">3D</option>
+                    <option value="Fft">FFT</option>
+                </select>
+            </div>
+            <span class="toolbar-sep"></span>
+
+            <div class="tool-group">
+                <button class="btn @(State.Sim.Running ? "active" : "")" @onclick="() => State.ShowSimulator = true" title="@T("Виртуальные каналы", "Virtual channels")">@T("Симулятор", "Simulator")</button>
+                <button class="btn @(DataHub.Paused ? "active" : "")" @onclick="State.TogglePause">@(DataHub.Paused ? T("Продолжить", "Resume") : T("Пауза", "Pause"))</button>
+                <button class="btn @(State.ShowChannels ? "active" : "")" @onclick="ToggleChannels" aria-pressed="@State.ShowChannels">@T("Каналы", "Channels")</button>
+            </div>
+            <span class="toolbar-sep"></span>
 
             <details class="menu" open="@(_toolsOpen ? "open" : null)">
                 <summary class="btn">@T("Инструменты", "Tools") ▾</summary>
-                <div class="menu-panel">
-                    <button @onclick="() => State.ShowRanges = true">@T("Диапазоны графика…", "Plot ranges…")</button>
-                    <button @onclick="ResetView">@T("Сброс вида и маркеров", "Reset view and markers")</button>
-                    <button @onclick="State.FullReset">@T("Полный сброс", "Full reset")</button>
+                <div class="menu-panel tools-panel">
+                    <button type="button" @onclick="OpenRanges">@T("Диапазоны графика…", "Plot ranges…")</button>
+                    <button type="button" @onclick="ResetViewFromMenu">@T("Сброс вида и маркеров", "Reset view and markers")</button>
+                    <button type="button" @onclick="FullResetFromMenu">@T("Полный сброс", "Full reset")</button>
                     <hr />
-                    <label>@T("Сглаживание", "Smoothing")</label>
-                    <select class="field small" value="@PlotSettings.GlobalSmooth" @onchange="OnGlobalSmoothChanged">
-                        <option value="None">@T("Нет", "None")</option>
-                        <option value="MovingAverage">@T("Скользящее среднее", "Moving average")</option>
-                        <option value="Median">@T("Медиана", "Median")</option>
-                        <option value="Gaussian">@T("Гауссово", "Gaussian")</option>
-                        <option value="Exponential">@T("Экспоненциальное", "Exponential")</option>
-                    </select>
-                    <label>@T("Окно", "Window")</label>
-                    <input class="field small" type="number" min="3" max="501" step="2" @bind="PlotSettings.GlobalSmoothWindow" @bind:after="State.ScheduleSave" />
+                    <div class="menu-field">
+                        <label for="global-smooth">@T("Сглаживание", "Smoothing")</label>
+                        <select id="global-smooth" class="field small" @bind="PlotSettings.GlobalSmooth" @bind:after="State.ScheduleSave">
+                            <option value="None">@T("Нет", "None")</option>
+                            <option value="MovingAverage">@T("Скользящее среднее", "Moving average")</option>
+                            <option value="Median">@T("Медиана", "Median")</option>
+                            <option value="Gaussian">@T("Гауссово", "Gaussian")</option>
+                            <option value="Exponential">@T("Экспоненциальное", "Exponential")</option>
+                        </select>
+                    </div>
+                    <div class="menu-field">
+                        <label for="global-smooth-window">@T("Окно сглаживания, точек", "Smoothing window, pts")</label>
+                        <input id="global-smooth-window" class="field small" type="number" min="3" max="501" step="2" @bind="PlotSettings.GlobalSmoothWindow" @bind:after="State.ScheduleSave" />
+                    </div>
                     <hr />
-                    <label class="checkbox"><input type="checkbox" @bind="State.DtrReset" @bind:after="State.ScheduleSave" /> @T("DTR при подключении", "DTR on connect")</label>
-                    <label>@T("Кодировка порта", "Port encoding")</label>
-                    <select class="field small" @bind="State.PortEncoding" @bind:after="State.ScheduleSave">
-                        <option value="utf-8">UTF-8</option>
-                        <option value="cp1251">Windows-1251</option>
-                        <option value="ascii">ASCII</option>
-                        <option value="utf-16">UTF-16</option>
-                    </select>
-                    <label>@T("Язык", "Language")</label>
-                    <select class="field small" value="@(Lang.English ? "en" : "ru")" @onchange="OnLanguageChanged">
-                        <option value="ru">Русский</option>
-                        <option value="en">English</option>
-                    </select>
-                    <label>@T("Тема", "Theme")</label>
-                    <select class="field small" value="@State.ThemeName" @onchange="OnThemeChanged">
-                        <option value="cyberpunk">Cyberpunk</option>
-                        <option value="dark">@T("Тёмная", "Dark")</option>
-                        <option value="light">@T("Светлая", "Light")</option>
-                    </select>
+                    <label class="switch-row">
+                        <span class="switch-text">@T("DTR при подключении", "DTR on connect")</span>
+                        <span class="switch">
+                            <input type="checkbox" @bind="State.DtrReset" @bind:after="State.ScheduleSave" />
+                            <span class="switch-track"></span>
+                        </span>
+                    </label>
+                    <div class="menu-field">
+                        <label for="port-encoding">@T("Кодировка порта", "Port encoding")</label>
+                        <select id="port-encoding" class="field small" @bind="State.PortEncoding" @bind:after="State.ScheduleSave">
+                            <option value="utf-8">UTF-8</option>
+                            <option value="cp1251">Windows-1251</option>
+                            <option value="ascii">ASCII</option>
+                            <option value="utf-16">UTF-16</option>
+                        </select>
+                    </div>
+                    <div class="menu-field">
+                        <label for="ui-language">@T("Язык", "Language")</label>
+                        <select id="ui-language" class="field small" value="@(Lang.English ? "en" : "ru")" @onchange="OnLanguageChanged">
+                            <option value="ru">Русский</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <div class="menu-field">
+                        <label for="ui-theme">@T("Тема", "Theme")</label>
+                        <select id="ui-theme" class="field small" value="@State.ThemeName" @onchange="OnThemeChanged" @key="State.ThemeName">
+                            <option value="cyberpunk">Cyberpunk</option>
+                            <option value="dark">@T("Тёмная", "Dark")</option>
+                            <option value="light">@T("Светлая", "Light")</option>
+                            <option value="winxp">Windows XP</option>
+                            <option value="anime">@T("Аниме", "Anime")</option>
+                        </select>
+                    </div>
                 </div>
             </details>
 
-            <button class="btn" @onclick="CycleTheme" title="@T("Сменить тему (F12)", "Cycle theme (F12)")">@ThemeButtonText</button>
-            <button class="btn ghost" @onclick="() => State.ShowHelp = true">F1</button>
-            <div class="status-pill" title="@State.Status">@State.Status</div>
+            <span class="toolbar-spacer"></span>
+
+            <div class="tool-group">
+                <button class="btn theme-btn" @onclick="CycleTheme" title="@T("Сменить тему (F12)", "Cycle theme (F12)")">@ThemeLabel(State.ThemeName)</button>
+                <button class="btn" @onclick="() => State.ShowHelp = true" title="@T("Справка (F1)", "Help (F1)")">?</button>
+            </div>
         </div>
 
         @if (State.Mode == PlotMode.ThreeD)
         {
             <div class="mode-settings">
-                <span class="label">3D:</span>
-                <select class="field small" @bind="State.Time3DAxis">
-                    <option value="0">@(VisibleChannelCount() == 2 ? T("авто: t → X", "auto: t → X") : T("без времени", "no time"))</option>
-                    <option value="1">t → X</option>
-                    <option value="2">t → Y</option>
-                    <option value="3">t → Z</option>
-                </select>
-                <label class="checkbox"><input type="checkbox" @bind="State.Spin3D" /> @T("Вращение", "Spin")</label>
+                <div class="tool-group">
+                    <span class="label">3D</span>
+                    <select class="field small" @bind="State.Time3DAxis" title="@T("Ось времени", "Time axis")">
+                        <option value="0">@(VisibleChannelCount() == 2 ? T("авто: t → X", "auto: t → X") : T("без времени", "no time"))</option>
+                        <option value="1">t → X</option>
+                        <option value="2">t → Y</option>
+                        <option value="3">t → Z</option>
+                    </select>
+                </div>
+                <label class="switch-row">
+                    <span class="switch-text">@T("Вращение", "Spin")</span>
+                    <span class="switch">
+                        <input type="checkbox" @bind="State.Spin3D" />
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
             </div>
         }
         else if (State.Mode == PlotMode.Fft)
         {
             <div class="mode-settings">
-                <span class="label">@T("Частота, Гц", "Sample rate, Hz")</span>
-                <input class="field small" type="number" min="1" max="1000000" step="10" @bind="PlotSettings.SampleRate" @bind:after="State.ScheduleSave" style="width:110px" />
-                <label class="checkbox"><input type="checkbox" @bind="PlotSettings.FftLog" @bind:after="State.ScheduleSave" /> @T("Лог (дБ)", "Log (dB)")</label>
-                <span class="label">@T("Окно", "Window")</span>
-                <select class="field small" @bind="PlotSettings.FftWindow" @bind:after="State.ScheduleSave">
-                    <option value="Rectangular">@T("Прямоугольное", "Rectangular")</option>
-                    <option value="Hann">@T("Ханна", "Hann")</option>
-                    <option value="Hamming">@T("Хэмминга", "Hamming")</option>
-                    <option value="Blackman">@T("Блэкмана", "Blackman")</option>
-                    <option value="BlackmanHarris">@T("Блэкмана-Харриса", "Blackman-Harris")</option>
-                </select>
+                <div class="tool-group">
+                    <span class="label">@T("Частота, Гц", "Sample rate, Hz")</span>
+                    <input class="field small sample-rate" type="number" min="1" max="1000000" step="10" @bind="PlotSettings.SampleRate" @bind:after="State.ScheduleSave" />
+                </div>
+                <label class="switch-row">
+                    <span class="switch-text">@T("Лог (дБ)", "Log (dB)")</span>
+                    <span class="switch">
+                        <input type="checkbox" @bind="PlotSettings.FftLog" @bind:after="State.ScheduleSave" />
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
+                <div class="tool-group">
+                    <span class="label">@T("Окно", "Window")</span>
+                    <select class="field small" @bind="PlotSettings.FftWindow" @bind:after="State.ScheduleSave">
+                        <option value="Rectangular">@T("Прямоугольное", "Rectangular")</option>
+                        <option value="Hann">@T("Ханна", "Hann")</option>
+                        <option value="Hamming">@T("Хэмминга", "Hamming")</option>
+                        <option value="Blackman">@T("Блэкмана", "Blackman")</option>
+                        <option value="BlackmanHarris">@T("Блэкмана-Харриса", "Blackman-Harris")</option>
+                    </select>
+                </div>
+                <label class="switch-row" title="@T("Подписи нот (C, D, E…) под шкалой частоты", "Musical note labels (C, D, E…) under the frequency axis")">
+                    <span class="switch-text">@T("Ноты", "Notes")</span>
+                    <span class="switch">
+                        <input type="checkbox" @bind="PlotSettings.FftNotes" @bind:after="State.ScheduleSave" />
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
             </div>
         }
     </header>
 
-    @if (State.ErrorMessage != null)
-    {
-        <div class="alert">
-            @State.ErrorMessage
-            <button class="btn small" @onclick="() => State.ErrorMessage = null">OK</button>
-        </div>
-    }
+    <section class="workspace @(State.ShowChannels ? "" : "no-side")">
+        <div class="plot-card">
+            <div class="plot-canvas" @ref="_plotElement"
+                 @onpointerdown="OnPointerDown" @onpointermove="OnPointerMove" @onpointerup="OnPointerUp"
+                 @onpointerleave="OnPointerLeave" @onpointercancel="OnPointerLeave" @onwheel:preventDefault @ondblclick="OnDoubleClick"
+                 @oncontextmenu="OnContextMenu" @oncontextmenu:preventDefault>
+                @((MarkupString)_svg)
 
-    <section class="workspace">
-        <div class="plot-card" @ref="_plotElement"
-             @onpointerdown="OnPointerDown" @onpointermove="OnPointerMove" @onpointerup="OnPointerUp"
-             @onpointerleave="OnPointerLeave" @onpointercancel="OnPointerLeave" @onwheel:preventDefault @ondblclick="OnDoubleClick"
-             @oncontextmenu="OnContextMenu" @oncontextmenu:preventDefault>
-            @((MarkupString)_svg)
-
-            @if (_contextMenu)
-            {
-                <div class="context-menu" style="left:@(_contextX)px; top:@(_contextY)px">
-                    <button @onclick='() => StartExport("svg")'>@T("Сохранить снимок SVG", "Save SVG snapshot")</button>
-                    <button @onclick='() => StartExport("png")'>@T("Сохранить снимок PNG", "Save PNG snapshot")</button>
-                    <button @onclick='() => StartExport("csv")'>@T("Экспорт данных в CSV", "Export data to CSV")</button>
-                </div>
-            }
+                @if (_contextMenu)
+                {
+                    <div class="context-menu" style="left:@Css(_contextX)px; top:@Css(_contextY)px" @onpointerdown="NoOp" @onpointerdown:stopPropagation>
+                        <button type="button" @onclick='() => StartExport("svg")'>@T("Сохранить снимок SVG", "Save SVG snapshot")</button>
+                        <button type="button" @onclick='() => StartExport("png")'>@T("Сохранить снимок PNG", "Save PNG snapshot")</button>
+                        <button type="button" @onclick='() => StartExport("csv")'>@T("Экспорт данных в CSV", "Export data to CSV")</button>
+                    </div>
+                }
+            </div>
 
             <div class="plot-legend">
-                @foreach (var channel in VisibleYChannels())
+                @{
+                    var legendChannels = VisibleYChannels().ToList();
+                }
+                @if (legendChannels.Count == 0)
                 {
-                    <span class="legend-item" style="color:@channel.Color">
+                    <span class="legend-empty">@T("Нет видимых каналов", "No visible channels")</span>
+                }
+                @foreach (var channel in legendChannels)
+                {
+                    <span class="legend-item">
                         <span class="legend-swatch" style="background:@channel.Color"></span>
-                        @channel.Name = @channel.Last.ToString("0.##", CultureInfo.InvariantCulture)
+                        <span class="legend-name">@channel.Name</span>
+                        <span class="legend-value">@channel.Last.ToString("0.###", CultureInfo.InvariantCulture)</span>
                     </span>
                 }
             </div>
@@ -164,119 +239,172 @@
 
         @if (State.ShowChannels)
         {
-        <aside class="side-card">
-            <div class="card-header">
-                <span>@T("Каналы", "Channels")</span>
-                <span class="label">@DataHub.Count</span>
-            </div>
-            <div class="card-body">
-                <label class="label" for="x-axis">@T("Ось X", "X axis")</label>
-                <select id="x-axis" class="field" style="width:100%; margin:5px 0 10px" value="@State.XIndex" @onchange="OnXIndexChanged">
-                    <option value="-1">@T("Время", "Time")</option>
-                    @for (int i = 0; i < DataHub.Count; i++)
-                    {
-                        var channel = DataHub.ChannelAt(i);
-                        if (channel != null)
+            <aside class="side-card">
+                <div class="card-header">
+                    <span class="card-title">@T("Каналы", "Channels") <span class="count-badge">@DataHub.Count</span></span>
+                    <button class="btn small icon ghost" @onclick="ToggleChannels" title="@T("Скрыть панель", "Hide panel")">×</button>
+                </div>
+                <div class="card-body">
+                    <label class="form-label" for="x-axis">@T("Ось X", "X axis")</label>
+                    <select id="x-axis" class="field x-axis-select" value="@State.XIndex" @onchange="OnXIndexChanged">
+                        <option value="-1">@T("Время", "Time")</option>
+                        @for (int i = 0; i < DataHub.Count; i++)
                         {
-                            <option value="@i">@channel.Name</option>
+                            var axisChannel = DataHub.ChannelAt(i);
+                            if (axisChannel != null)
+                            {
+                                <option value="@i">@axisChannel.Name</option>
+                            }
                         }
-                    }
-                </select>
+                    </select>
 
-                @if (DataHub.Count == 0)
-                {
-                    <div class="empty-state">@T("Нет данных — подключись к порту или запусти симулятор.",
-                        "No data — connect to a port or start the simulator.")</div>
-                }
-                else
-                {
-                    @for (int i = 0; i < DataHub.Count; i++)
+                    @if (DataHub.Count == 0)
                     {
-                        var channel = DataHub.ChannelAt(i);
-                        if (channel == null)
-                            continue;
-                        bool isX = i == State.XIndex;
-                        <div class="channel-row">
-                            <input type="checkbox" checked="@channel.Visible" disabled="@isX" @onchange="e => SetChannelVisible(channel, e)" />
-                            <input type="color" @bind="channel.Color" @bind:after="OnChannelConfigChanged" title='@T("Цвет", "Color")' />
-                            <span class="channel-name" title="@channel.Name">@channel.Name@(isX ? $" — {T("ось X", "X axis")}" : "")</span>
-                            <button class="btn small" @onclick="() => BeginEditChannel(channel)">…</button>
+                        <div class="empty-state">@T("Нет данных — подключись к порту или запусти симулятор.",
+                            "No data — connect to a port or start the simulator.")</div>
+                    }
+                    else
+                    {
+                        <div class="channel-list">
+                            @for (int i = 0; i < DataHub.Count; i++)
+                            {
+                                var channel = DataHub.ChannelAt(i);
+                                if (channel == null)
+                                    continue;
+                                bool isX = i == State.XIndex;
+                                <div class="channel-row" @key="channel">
+                                    <label class="switch" title="@T("Показать канал", "Show channel")">
+                                        <input type="checkbox" checked="@channel.Visible" disabled="@isX" @onchange="e => SetChannelVisible(channel, e)" />
+                                        <span class="switch-track"></span>
+                                    </label>
+                                    <input class="color-input" type="color" @bind="channel.Color" @bind:after="OnChannelConfigChanged" title="@T("Цвет канала", "Channel color")" />
+                                    <span class="channel-name" title="@channel.Name">
+                                        @channel.Name
+                                        @if (isX)
+                                        {
+                                            <span class="axis-tag">@T("ось X", "X axis")</span>
+                                        }
+                                    </span>
+                                    <button class="btn small icon" @onclick="() => BeginEditChannel(channel)" title="@T("Настройки канала", "Channel settings")">…</button>
+                                </div>
+                            }
                         </div>
                     }
-                }
-            </div>
-        </aside>
+                </div>
+            </aside>
         }
     </section>
 
-    <div class="console-splitter" @ref="_splitterElement" title='@T("Потяни, чтобы изменить высоту консоли", "Drag to resize the console")'
+    <div class="console-splitter" @ref="_splitterElement" title="@T("Потяни, чтобы изменить высоту консоли", "Drag to resize the console")"
          @onpointerdown="OnSplitterDown" @onpointermove="OnSplitterMove" @onpointerup="OnSplitterUp" @onpointercancel="OnSplitterUp"></div>
 
     <section class="console-card" style="height:@(_consoleHeight)px">
-        <div class="card-header">
-            <div class="console-tabs">
-                <button class='tab-btn @(_consoleTab == 0 ? "active" : "")' @onclick="() => _consoleTab = 0">@T("Входящие", "Incoming")</button>
-                <button class='tab-btn @(_consoleTab == 1 ? "active" : "")' @onclick="() => _consoleTab = 1">@T("Исходящие", "Outgoing")</button>
+        <div class="card-header console-header">
+            <div class="console-tabs" role="tablist">
+                <button type="button" role="tab" aria-selected="@(_consoleTab == 0)" class="tab-btn @(_consoleTab == 0 ? "active" : "")" @onclick="() => _consoleTab = 0">@T("Входящие", "Incoming")</button>
+                <button type="button" role="tab" aria-selected="@(_consoleTab == 1)" class="tab-btn @(_consoleTab == 1 ? "active" : "")" @onclick="() => _consoleTab = 1">@T("Исходящие", "Outgoing")</button>
             </div>
-            <div>
-                <button class="btn small" @onclick="State.ClearConsole">@T("Очистить", "Clear")</button>
-            </div>
+            <button class="btn small" @onclick="State.ClearConsole">@T("Очистить", "Clear")</button>
         </div>
         <pre class="console-log" @ref="_consoleLog">@string.Join("\n", VisibleConsole())</pre>
         <div class="send-row">
-            <input class="field" placeholder='@T("Строка в порт…", "Line to port…")' @bind="_sendText" @onkeydown="OnSendKeyDown" disabled="@(!State.Serial.IsOpen)" />
+            <input class="field send-input" placeholder="@T("Строка в порт…", "Line to port…")" @bind="_sendText" @bind:event="oninput" @onkeydown="OnSendKeyDown"
+                   disabled="@(!State.Serial.IsOpen)" title="@(State.Serial.IsOpen ? T("Введите строку и нажмите Enter", "Type a line and press Enter") : T("Сначала подключите порт", "Connect a port first"))" />
             <button class="btn" disabled="@(!State.Serial.IsOpen)" @onclick="SendCurrent">@T("Отправить", "Send")</button>
         </div>
     </section>
+
+    @if (State.ErrorMessage != null)
+    {
+        <div class="toast" role="alert">
+            <div class="toast-body">@State.ErrorMessage</div>
+            <button class="btn small" @onclick="() => State.ErrorMessage = null">OK</button>
+        </div>
+    }
 </div>
 
 @if (State.ShowHelp)
 {
     <div class="modal-backdrop" @onclick="() => State.ShowHelp = false">
-        <div class="modal wide" @onclick:stopPropagation>
-            <div class="modal-header"><span>@T("Справка", "Help")</span><button class="btn small" @onclick="() => State.ShowHelp = false">×</button></div>
+        <div class="modal wide" @onclick:stopPropagation role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <span class="modal-title">@T("Справка", "Help")</span>
+                <button class="btn small icon ghost" @onclick="() => State.ShowHelp = false" title="@T("Закрыть", "Close")">×</button>
+            </div>
             <div class="modal-body"><pre class="help-pre">@HelpText</pre></div>
+            <div class="modal-footer">
+                <button class="btn" @onclick="() => State.ShowHelp = false">@T("Закрыть", "Close")</button>
+            </div>
         </div>
     </div>
 }
 
 @if (State.ShowSimulator)
 {
-    <div class="modal-backdrop" @onclick="() => State.ShowSimulator = false">
-        <div class="modal wide" @onclick:stopPropagation>
-            <div class="modal-header"><span>@T("Симулятор", "Simulator")</span><button class="btn small" @onclick="() => State.ShowSimulator = false">×</button></div>
+    <div class="modal-backdrop" @onclick="CloseSimulator">
+        <div class="modal wide" @onclick:stopPropagation role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <span class="modal-title">@T("Симулятор сигналов", "Signal simulator")</span>
+                <button class="btn small icon ghost" @onclick="CloseSimulator" title="@T("Закрыть", "Close")">×</button>
+            </div>
             <div class="modal-body">
-                @foreach (var channel in State.Sim.Channels)
+                @if (State.Sim.Channels.Count == 0)
                 {
-                    <div class="form-grid" style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border)">
-                        <div class="form-field"><span class="label">@T("Имя", "Name")</span><input class="field" @bind="channel.Name" /></div>
-                        <div class="form-field"><span class="label">@T("Форма", "Wave")</span>
-                            <select class="field" @bind="channel.Wave">
-                                <option value="Sine">@T("Синус", "Sine")</option>
-                                <option value="Square">@T("Прямоугольник", "Square")</option>
-                                <option value="Saw">@T("Пила", "Saw")</option>
-                                <option value="Noise">@T("Шум", "Noise")</option>
-                                <option value="Constant">@T("Постоянный", "Constant")</option>
-                                <option value="Walk">@T("Блуждание", "Walk")</option>
-                            </select>
+                    <div class="empty-state">@T("Нет виртуальных каналов — добавь хотя бы один и нажми «Старт».",
+                        "No virtual channels — add at least one and press Start.")</div>
+                }
+                @for (int i = 0; i < State.Sim.Channels.Count; i++)
+                {
+                    var channel = State.Sim.Channels[i];
+                    <div class="sim-channel" @key="channel">
+                        <div class="sim-channel-head">
+                            <span class="sim-title">@T("Канал", "Channel") @(i + 1)</span>
+                            <button class="btn small danger" @onclick="() => RemoveSimChannel(channel)">@T("Удалить", "Remove")</button>
                         </div>
-                        <div class="form-field"><span class="label">@T("Частота", "Frequency")</span><input class="field" type="number" step="0.1" @bind="channel.Frequency" /></div>
-                        <div class="form-field"><span class="label">@T("Амплитуда", "Amplitude")</span><input class="field" type="number" step="0.1" @bind="channel.Amplitude" /></div>
-                        <div class="form-field"><span class="label">@T("Смещение", "Offset")</span><input class="field" type="number" step="0.1" @bind="channel.Offset" /></div>
-                        <div class="form-field"><span class="label">&nbsp;</span><button class="btn danger" @onclick="() => State.Sim.Channels.Remove(channel)">@T("Удалить", "Remove")</button></div>
+                        <div class="form-grid three">
+                            <div class="form-field">
+                                <span class="form-label">@T("Имя", "Name")</span>
+                                <input class="field" @bind="channel.Name" />
+                            </div>
+                            <div class="form-field">
+                                <span class="form-label">@T("Форма", "Wave")</span>
+                                <select class="field" @bind="channel.Wave">
+                                    <option value="Sine">@T("Синус", "Sine")</option>
+                                    <option value="Square">@T("Прямоугольник", "Square")</option>
+                                    <option value="Saw">@T("Пила", "Saw")</option>
+                                    <option value="Noise">@T("Шум", "Noise")</option>
+                                    <option value="Constant">@T("Постоянный", "Constant")</option>
+                                    <option value="Walk">@T("Блуждание", "Walk")</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <span class="form-label">@T("Частота, Гц", "Frequency, Hz")</span>
+                                <input class="field" type="number" step="0.1" @bind="channel.Frequency" />
+                            </div>
+                            <div class="form-field">
+                                <span class="form-label">@T("Амплитуда", "Amplitude")</span>
+                                <input class="field" type="number" step="0.1" @bind="channel.Amplitude" />
+                            </div>
+                            <div class="form-field">
+                                <span class="form-label">@T("Смещение", "Offset")</span>
+                                <input class="field" type="number" step="0.1" @bind="channel.Offset" />
+                            </div>
+                        </div>
                     </div>
                 }
-                <button class="btn" @onclick="AddSimulatorChannel">+ @T("Канал", "Channel")</button>
             </div>
-            <div class="modal-footer">
-                @if (State.Sim.Running)
-                {
-                    <button class="btn danger" @onclick="State.StopSimulator">@T("Остановить", "Stop")</button>
-                }
-                else
-                {
-                    <button class="btn primary" @onclick="State.StartSimulator">@T("Старт", "Start")</button>
-                }
+            <div class="modal-footer split">
+                <button class="btn" @onclick="AddSimulatorChannel">+ @T("Канал", "Channel")</button>
+                <div class="footer-actions">
+                    @if (State.Sim.Running)
+                    {
+                        <button class="btn danger" @onclick="State.StopSimulator">@T("Остановить", "Stop")</button>
+                    }
+                    else
+                    {
+                        <button class="btn primary" @onclick="State.StartSimulator">@T("Старт", "Start")</button>
+                    }
+                </div>
             </div>
         </div>
     </div>
@@ -285,13 +413,29 @@
 @if (State.EditingChannel != null)
 {
     <div class="modal-backdrop" @onclick="CancelEditChannel">
-        <div class="modal" @onclick:stopPropagation>
-            <div class="modal-header"><span>@T("Настройки канала", "Channel settings")</span><button class="btn small" @onclick="CancelEditChannel">×</button></div>
+        <div class="modal" @onclick:stopPropagation role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <span class="modal-title">@T("Настройки канала", "Channel settings")</span>
+                <button class="btn small icon ghost" @onclick="CancelEditChannel" title="@T("Закрыть", "Close")">×</button>
+            </div>
             <div class="modal-body form-grid">
-                <div class="form-field full"><span class="label">@T("Имя", "Name")</span><input class="field" @bind="_editName" /></div>
-                <div class="form-field"><span class="label">@T("Цвет", "Color")</span><input class="field" type="color" @bind="_editColor" /></div>
-                <div class="form-field"><span class="label">@T("Толщина", "Width")</span><input class="field" type="number" min="0.5" max="10" step="0.5" @bind="_editWidth" /></div>
-                <div class="form-field"><span class="label">@T("Линия", "Line")</span>
+                <div class="form-field full">
+                    <span class="form-label">@T("Имя", "Name")</span>
+                    <input class="field" @bind="_editName" @bind:event="oninput" />
+                </div>
+                <div class="form-field">
+                    <span class="form-label">@T("Цвет", "Color")</span>
+                    <div class="color-row">
+                        <input class="color-input" type="color" @bind="_editColor" />
+                        <span class="color-code">@_editColor</span>
+                    </div>
+                </div>
+                <div class="form-field">
+                    <span class="form-label">@T("Толщина", "Width")</span>
+                    <input class="field" type="number" min="0.5" max="10" step="0.5" @bind="_editWidth" />
+                </div>
+                <div class="form-field">
+                    <span class="form-label">@T("Линия", "Line")</span>
                     <select class="field" @bind="_editLineStyle">
                         <option value="Solid">@T("Сплошная", "Solid")</option>
                         <option value="Dash">@T("Штриховая", "Dash")</option>
@@ -299,7 +443,8 @@
                         <option value="DashDot">@T("Штрих-пунктир", "Dash-dot")</option>
                     </select>
                 </div>
-                <div class="form-field"><span class="label">@T("Сглаживание", "Smoothing")</span>
+                <div class="form-field">
+                    <span class="form-label">@T("Сглаживание", "Smoothing")</span>
                     <select class="field" @bind="_editSmooth">
                         <option value="None">@T("Нет", "None")</option>
                         <option value="MovingAverage">@T("Скользящее среднее", "Moving average")</option>
@@ -308,7 +453,10 @@
                         <option value="Exponential">@T("Экспоненциальное", "Exponential")</option>
                     </select>
                 </div>
-                <div class="form-field"><span class="label">@T("Окно, точек", "Window, points")</span><input class="field" type="number" min="3" max="501" step="2" @bind="_editSmoothWindow" /></div>
+                <div class="form-field">
+                    <span class="form-label">@T("Окно, точек", "Window, points")</span>
+                    <input class="field" type="number" min="3" max="501" step="2" @bind="_editSmoothWindow" />
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn" @onclick="CancelEditChannel">@T("Отмена", "Cancel")</button>
@@ -321,16 +469,46 @@
 @if (State.ShowRanges)
 {
     <div class="modal-backdrop" @onclick="() => State.ShowRanges = false">
-        <div class="modal" @onclick:stopPropagation>
-            <div class="modal-header"><span>@T("Диапазоны графика", "Plot ranges")</span><button class="btn small" @onclick="() => State.ShowRanges = false">×</button></div>
+        <div class="modal" @onclick:stopPropagation role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <span class="modal-title">@T("Диапазоны графика", "Plot ranges")</span>
+                <button class="btn small icon ghost" @onclick="() => State.ShowRanges = false" title="@T("Закрыть", "Close")">×</button>
+            </div>
             <div class="modal-body form-grid">
-                <label class="checkbox full"><input type="checkbox" @bind="PlotSettings.YAuto" /> @T("Автодиапазон Y", "Auto Y range")</label>
-                <div class="form-field"><span class="label">Y min</span><input class="field" @bind="_rangeYMin" /></div>
-                <div class="form-field"><span class="label">Y max</span><input class="field" @bind="_rangeYMax" /></div>
-                <label class="checkbox full"><input type="checkbox" @bind="PlotSettings.XAuto" /> @T("Автоокно X", "Auto X window")</label>
-                <div class="form-field"><span class="label">X min</span><input class="field" @bind="_rangeXMin" /></div>
-                <div class="form-field"><span class="label">X max</span><input class="field" @bind="_rangeXMax" /></div>
-                <div class="form-field full"><span class="label">@T("Хвост полярного графика", "Polar trail")</span><input class="field" type="number" min="10" max="10000" @bind="PlotSettings.PolarTrail" /></div>
+                <label class="switch-row full">
+                    <span class="switch-text">@T("Автодиапазон Y", "Auto Y range")</span>
+                    <span class="switch">
+                        <input type="checkbox" @bind="PlotSettings.YAuto" />
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
+                <div class="form-field">
+                    <span class="form-label">Y min</span>
+                    <input class="field" @bind="_rangeYMin" @bind:event="oninput" disabled="@PlotSettings.YAuto" />
+                </div>
+                <div class="form-field">
+                    <span class="form-label">Y max</span>
+                    <input class="field" @bind="_rangeYMax" @bind:event="oninput" disabled="@PlotSettings.YAuto" />
+                </div>
+                <label class="switch-row full">
+                    <span class="switch-text">@T("Автоокно X", "Auto X window")</span>
+                    <span class="switch">
+                        <input type="checkbox" @bind="PlotSettings.XAuto" />
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
+                <div class="form-field">
+                    <span class="form-label">X min</span>
+                    <input class="field" @bind="_rangeXMin" @bind:event="oninput" disabled="@PlotSettings.XAuto" />
+                </div>
+                <div class="form-field">
+                    <span class="form-label">X max</span>
+                    <input class="field" @bind="_rangeXMax" @bind:event="oninput" disabled="@PlotSettings.XAuto" />
+                </div>
+                <div class="form-field full">
+                    <span class="form-label">@T("Хвост полярного графика, точек", "Polar trail, points")</span>
+                    <input class="field" type="number" min="10" max="10000" @bind="PlotSettings.PolarTrail" />
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn" @onclick="ResetView">@T("Сбросить вид", "Reset view")</button>
@@ -343,17 +521,44 @@
 @if (State.ShowExportRange)
 {
     <div class="modal-backdrop" @onclick="() => State.ShowExportRange = false">
-        <div class="modal" @onclick:stopPropagation>
-            <div class="modal-header"><span>@T("Отрезок экспорта", "Export segment")</span><button class="btn small" @onclick="() => State.ShowExportRange = false">×</button></div>
+        <div class="modal" @onclick:stopPropagation role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <span class="modal-title">@T("Отрезок экспорта", "Export segment")</span>
+                <button class="btn small icon ghost" @onclick="() => State.ShowExportRange = false" title="@T("Закрыть", "Close")">×</button>
+            </div>
             <div class="modal-body form-grid">
-                <label class="checkbox full"><input type="checkbox" @bind="_exportUseX" /> @T("Отрезок по оси X", "X-axis segment")</label>
-                <div class="form-field"><span class="label">X from</span><input class="field" @bind="_exportXFrom" /></div>
-                <div class="form-field"><span class="label">X to</span><input class="field" @bind="_exportXTo" /></div>
+                <label class="switch-row full">
+                    <span class="switch-text">@T("Отрезок по оси X", "X-axis segment")</span>
+                    <span class="switch">
+                        <input type="checkbox" @bind="_exportUseX" />
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
+                <div class="form-field">
+                    <span class="form-label">X @T("от", "from")</span>
+                    <input class="field" @bind="_exportXFrom" @bind:event="oninput" disabled="@(!_exportUseX)" />
+                </div>
+                <div class="form-field">
+                    <span class="form-label">X @T("до", "to")</span>
+                    <input class="field" @bind="_exportXTo" @bind:event="oninput" disabled="@(!_exportUseX)" />
+                </div>
                 @if (State.Mode == PlotMode.Time)
                 {
-                    <label class="checkbox full"><input type="checkbox" @bind="_exportUseY" /> @T("Обрезать по Y", "Crop by Y")</label>
-                    <div class="form-field"><span class="label">Y from</span><input class="field" @bind="_exportYFrom" /></div>
-                    <div class="form-field"><span class="label">Y to</span><input class="field" @bind="_exportYTo" /></div>
+                    <label class="switch-row full">
+                        <span class="switch-text">@T("Обрезать по Y", "Crop by Y")</span>
+                        <span class="switch">
+                            <input type="checkbox" @bind="_exportUseY" />
+                            <span class="switch-track"></span>
+                        </span>
+                    </label>
+                    <div class="form-field">
+                        <span class="form-label">Y @T("от", "from")</span>
+                        <input class="field" @bind="_exportYFrom" @bind:event="oninput" disabled="@(!_exportUseY)" />
+                    </div>
+                    <div class="form-field">
+                        <span class="form-label">Y @T("до", "to")</span>
+                        <input class="field" @bind="_exportYTo" @bind:event="oninput" disabled="@(!_exportUseY)" />
+                    </div>
                 }
             </div>
             <div class="modal-footer">
@@ -365,6 +570,8 @@
 }
 
 @code {
+    private static readonly string[] ThemeOrder = { "light", "dark", "cyberpunk", "winxp", "anime" };
+
     private ElementReference _plotElement;
     private ElementReference _consoleLog;
     private ElementReference _splitterElement;
@@ -420,12 +627,20 @@
             _hotkeysReference = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("spHotkeys.init", _hotkeysReference);
             await JS.InvokeVoidAsync("spPlotWheel.init", _plotElement, _hotkeysReference);
+            await JS.InvokeVoidAsync("spPlotResize.init", _plotElement, _hotkeysReference);
             await JS.InvokeVoidAsync("spSetTheme", State.ThemeName);
         }
         if (_consoleDirty)
         {
             _consoleDirty = false;
-            await JS.InvokeVoidAsync("spScrollToEnd", _consoleLog);
+            try
+            {
+                await JS.InvokeVoidAsync("spScrollToEnd", _consoleLog);
+            }
+            catch
+            {
+                // Консоль могла быть перерисована — не критично.
+            }
         }
     }
 
@@ -457,6 +672,12 @@
         }
     }
 
+    [JSInvokable]
+    public void OnPlotResize(double width, double height)
+    {
+        SvgPlotter.SetSize(width, height);
+    }
+
     private string BuildSvg(bool forExport)
     {
         var context = new PlotContext
@@ -477,6 +698,8 @@
 
     private string T(string ru, string en) => Lang.T(ru, en);
 
+    private static string Css(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+
     private int VisibleChannelCount() => DataHub.Channels.Count(c => c.Visible);
 
     private IEnumerable<Channel> VisibleYChannels()
@@ -489,23 +712,24 @@
     private IEnumerable<string> VisibleConsole() =>
         _consoleTab == 0 ? _consoleLines.Where(l => !l.Contains("] >> ")) : _consoleLines.Where(l => l.Contains("] >> "));
 
+    private string StatusClass => State.Serial.IsOpen ? "ok" : State.Sim.Running ? "sim" : "idle";
+
     private async Task RefreshPorts() => await State.RefreshPortsAsync();
 
     private void OnPortChanged(ChangeEventArgs e)
     {
-        State.SelectedPort = e.Value?.ToString();
+        string? value = e.Value?.ToString();
+        State.SelectedPort = string.IsNullOrWhiteSpace(value) ? null : value;
         State.ScheduleSave();
     }
 
-    private void OnBaudSelected(ChangeEventArgs e)
+    private void ApplyBaud(int baud)
     {
-        string baud = e.Value?.ToString() ?? "";
-        if (baud.Length > 0)
-        {
-            State.BaudText = baud;
-            State.ScheduleSave();
-        }
+        State.BaudText = baud.ToString(CultureInfo.InvariantCulture);
+        State.ScheduleSave();
     }
+
+    private void ToggleChannels() => State.ShowChannels = !State.ShowChannels;
 
     private void OnXIndexChanged(ChangeEventArgs e)
     {
@@ -518,37 +742,40 @@
     private void OnModeChanged(ChangeEventArgs e)
     {
         if (Enum.TryParse(e.Value?.ToString(), out PlotMode mode))
+        {
             State.Mode = mode;
-    }
-
-    private void OnGlobalSmoothChanged(ChangeEventArgs e)
-    {
-        if (Enum.TryParse(e.Value?.ToString(), out SmoothKind kind))
-            PlotSettings.GlobalSmooth = kind;
-        State.ScheduleSave();
+            _contextMenu = false;
+        }
     }
 
     private void OnLanguageChanged(ChangeEventArgs e) => State.SetLanguage(e.Value?.ToString() == "en");
 
     private void OnThemeChanged(ChangeEventArgs e) => State.SetTheme(e.Value?.ToString() ?? "cyberpunk", JS);
 
-    private string ThemeButtonText => State.ThemeName switch
+    private string ThemeLabel(string name) => name switch
     {
         "light" => T("Светлая", "Light"),
         "dark" => T("Тёмная", "Dark"),
+        "winxp" => "Windows XP",
+        "anime" => T("Аниме", "Anime"),
         _ => "Cyberpunk",
     };
 
     private void CycleTheme()
     {
-        string next = State.ThemeName switch
-        {
-            "light" => "dark",
-            "dark" => "cyberpunk",
-            _ => "light",
-        };
+        int index = Array.IndexOf(ThemeOrder, State.ThemeName);
+        string next = ThemeOrder[(index + 1) % ThemeOrder.Length];
         State.SetTheme(next, JS);
     }
+
+    private void OpenRanges()
+    {
+        State.ShowRanges = true;
+    }
+
+    private void ResetViewFromMenu() => ResetView();
+
+    private void FullResetFromMenu() => State.FullReset();
 
     private void ResetView()
     {
@@ -609,6 +836,10 @@
         });
     }
 
+    private void RemoveSimChannel(VirtualChannel channel) => State.Sim.Channels.Remove(channel);
+
+    private void CloseSimulator() => State.ShowSimulator = false;
+
     private void ApplyRanges()
     {
         if (TryParse(_rangeYMin, out double yMin)) PlotSettings.YMin = yMin;
@@ -652,6 +883,10 @@
     }
 
     private void OnSplitterUp(PointerEventArgs e) => _draggingSplitter = false;
+
+    private void NoOp(PointerEventArgs e)
+    {
+    }
 
     private async Task OnPointerDown(PointerEventArgs e)
     {
@@ -774,8 +1009,20 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void OnContextMenu(MouseEventArgs e)
+    private async Task OnContextMenu(MouseEventArgs e)
     {
+        // Координаты считаем через SVG CTM (тот же путь, что и для мыши), а не через offsetX:
+        // offsetX у SVG-элементов зависит от элемента-цели и ломает позицию меню.
+        var (pointX, pointY) = (-1.0, -1.0);
+        try
+        {
+            var point = await JS.InvokeAsync<SvgPoint>("spSvgPoint", _plotElement, e.ClientX, e.ClientY);
+            (pointX, pointY) = (point.X, point.Y);
+        }
+        catch
+        {
+        }
+
         if (State.Mode == PlotMode.Time)
         {
             _exportXFrom = PlotSettings.LastXMin.ToString("0.###", CultureInfo.InvariantCulture);
@@ -783,8 +1030,8 @@
             _exportYFrom = PlotSettings.LastYMin.ToString("0.###", CultureInfo.InvariantCulture);
             _exportYTo = PlotSettings.LastYMax.ToString("0.###", CultureInfo.InvariantCulture);
         }
-        _contextX = e.OffsetX;
-        _contextY = e.OffsetY;
+        _contextX = Math.Clamp(pointX, 6, Math.Max(6, SvgPlotter.Width - 236));
+        _contextY = Math.Clamp(pointY, 6, Math.Max(6, SvgPlotter.Height - 132));
         _contextMenu = true;
     }
 
@@ -1126,7 +1373,7 @@ KEYBOARD
   + / -                   zoom in / out from the center
   0                       reset view and markers
   Space                   pause / resume data recording
-  F12                     cycle theme: light -> dark -> cyberpunk
+  F12                     cycle theme: light -> dark -> cyberpunk -> Windows XP -> anime
   F1                      this help
   Escape                  close menus and dialogs
 
@@ -1134,6 +1381,8 @@ OTHER
 
   Right-click on plot     export PNG / SVG / CSV
   Enter in the send box   send to port
+  Tools menu              smoothing, DTR, port encoding, language, theme
+  FFT mode                Notes switch — musical note labels (C, D, E…) under the frequency axis
 
 3D MODE
 
@@ -1161,7 +1410,7 @@ OTHER
   + / -                   зум от центра
   0                       сброс вида и маркеров
   Пробел                  пауза / продолжить запись
-  F12                     тема: светлая -> тёмная -> cyberpunk
+  F12                     тема: светлая -> тёмная -> cyberpunk -> Windows XP -> аниме
   F1                      эта справка
   Escape                  закрыть меню и диалоги
 
@@ -1169,6 +1418,8 @@ OTHER
 
   Правый клик по графику  экспорт PNG / SVG / CSV
   Enter в строке отправки отправить в порт
+  Меню «Инструменты»      сглаживание, DTR, кодировка порта, язык, тема
+  Режим FFT               переключатель «Ноты» — подписи нот (C, D, E…) под осью частот
 
 РЕЖИМ «3D»
 
@@ -1189,6 +1440,7 @@ OTHER
         try
         {
             _ = JS.InvokeVoidAsync("spPlotWheel.dispose");
+            _ = JS.InvokeVoidAsync("spPlotResize.dispose");
             _ = JS.InvokeVoidAsync("spHotkeys.dispose");
         }
         catch { }
