@@ -138,10 +138,7 @@
 
             <span class="toolbar-spacer"></span>
 
-            <div class="tool-group">
-                <button class="btn theme-btn" @onclick="CycleTheme" title="@T("Сменить тему (F12)", "Cycle theme (F12)")">@ThemeLabel(State.ThemeName)</button>
-                <button class="btn" @onclick="() => State.ShowHelp = true" title="@T("Справка (F1)", "Help (F1)")">?</button>
-            </div>
+            <button class="btn" @onclick="() => State.ShowHelp = true" title="@T("Справка (F1)", "Help (F1)")">?</button>
         </div>
 
         @if (State.Mode == PlotMode.ThreeD)
@@ -170,12 +167,25 @@
             <div class="mode-settings">
                 <div class="tool-group">
                     <span class="label">@T("Частота, Гц", "Sample rate, Hz")</span>
-                    <input class="field small sample-rate" type="number" min="1" max="1000000" step="10" @bind="PlotSettings.SampleRate" @bind:after="State.ScheduleSave" />
+                    <input class="field small sample-rate" type="number" min="1" max="1000000" step="10" @bind="PlotSettings.SampleRate" @bind:after="OnSampleRateChanged" title="@T("Частота дискретизации сигнала; Найквист = половина от неё", "Signal sample rate; Nyquist = half of it")" />
                 </div>
-                <label class="switch-row">
+                <div class="tool-group">
+                    <span class="label">@T("Диапазон, Гц", "Range, Hz")</span>
+                    <input class="field small fft-range" @bind="_fftMinText" @bind:after="ApplyFftRangeFromText" inputmode="decimal" title="@T("Нижняя граница частоты (0 — от нуля, для лог. шкалы — от нижней границы)", "Low frequency bound (0 — from zero; for log scale — its minimum)")" />
+                    <span class="range-sep">–</span>
+                    <input class="field small fft-range" @bind="_fftMaxText" @bind:after="ApplyFftRangeFromText" inputmode="decimal" title="@T("Верхняя граница частоты (Найквист = частота дискретизации / 2)", "High frequency bound (Nyquist = sample rate / 2)")" />
+                </div>
+                <label class="switch-row" title="@T("Логарифмическая шкала Y в дБ; выключено — линейная амплитуда", "Logarithmic Y scale in dB; off — linear magnitude")">
                     <span class="switch-text">@T("Лог (дБ)", "Log (dB)")</span>
                     <span class="switch">
                         <input type="checkbox" @bind="PlotSettings.FftLog" @bind:after="State.ScheduleSave" />
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
+                <label class="switch-row" title="@T("Логарифмическая шкала частоты по оси X; выключено — линейная", "Logarithmic frequency scale on X axis; off — linear")">
+                    <span class="switch-text">@T("Лог. частота", "Log freq")</span>
+                    <span class="switch">
+                        <input type="checkbox" @bind="PlotSettings.FftFreqLog" @bind:after="OnFftFreqLogChanged" />
                         <span class="switch-track"></span>
                     </span>
                 </label>
@@ -490,21 +500,35 @@
                     <span class="form-label">Y max</span>
                     <input class="field" @bind="_rangeYMax" @bind:event="oninput" disabled="@PlotSettings.YAuto" />
                 </div>
-                <label class="switch-row full">
-                    <span class="switch-text">@T("Автоокно X", "Auto X window")</span>
-                    <span class="switch">
-                        <input type="checkbox" @bind="PlotSettings.XAuto" />
-                        <span class="switch-track"></span>
-                    </span>
-                </label>
-                <div class="form-field">
-                    <span class="form-label">X min</span>
-                    <input class="field" @bind="_rangeXMin" @bind:event="oninput" disabled="@PlotSettings.XAuto" />
-                </div>
-                <div class="form-field">
-                    <span class="form-label">X max</span>
-                    <input class="field" @bind="_rangeXMax" @bind:event="oninput" disabled="@PlotSettings.XAuto" />
-                </div>
+                @if (State.Mode == PlotMode.Fft)
+                {
+                    <div class="form-field">
+                        <span class="form-label">@T("Частота от, Гц", "Frequency from, Hz")</span>
+                        <input class="field" @bind="_fftMinText" @bind:event="oninput" inputmode="decimal" />
+                    </div>
+                    <div class="form-field">
+                        <span class="form-label">@T("Частота до, Гц", "Frequency to, Hz")</span>
+                        <input class="field" @bind="_fftMaxText" @bind:event="oninput" inputmode="decimal" />
+                    </div>
+                }
+                else
+                {
+                    <label class="switch-row full">
+                        <span class="switch-text">@T("Автоокно X", "Auto X window")</span>
+                        <span class="switch">
+                            <input type="checkbox" @bind="PlotSettings.XAuto" />
+                            <span class="switch-track"></span>
+                        </span>
+                    </label>
+                    <div class="form-field">
+                        <span class="form-label">X min</span>
+                        <input class="field" @bind="_rangeXMin" @bind:event="oninput" disabled="@PlotSettings.XAuto" />
+                    </div>
+                    <div class="form-field">
+                        <span class="form-label">X max</span>
+                        <input class="field" @bind="_rangeXMax" @bind:event="oninput" disabled="@PlotSettings.XAuto" />
+                    </div>
+                }
                 <div class="form-field full">
                     <span class="form-label">@T("Хвост полярного графика, точек", "Polar trail, points")</span>
                     <input class="field" type="number" min="10" max="10000" @bind="PlotSettings.PolarTrail" />
@@ -601,6 +625,7 @@
     private int _editSmoothWindow = 5;
 
     private string _rangeYMin = "-1", _rangeYMax = "1", _rangeXMin = "0", _rangeXMax = "400";
+    private string _fftMinText = "0", _fftMaxText = "";
     private string _exportKind = "svg";
     private bool _exportUseX, _exportUseY;
     private string _exportXFrom = "0", _exportXTo = "400", _exportYFrom = "-1", _exportYTo = "1";
@@ -614,6 +639,7 @@
         _rangeYMax = PlotSettings.YMax.ToString(CultureInfo.InvariantCulture);
         _rangeXMin = PlotSettings.XMin.ToString(CultureInfo.InvariantCulture);
         _rangeXMax = PlotSettings.XMax.ToString(CultureInfo.InvariantCulture);
+        SyncFftRangeText();
         if (int.TryParse(Environment.GetEnvironmentVariable("SERIALPLOTTER_CONSOLE"), out int consoleHeight))
             _consoleHeight = Math.Clamp(consoleHeight, 86, 520);
         _toolsOpen = Environment.GetEnvironmentVariable("SERIALPLOTTER_TOOLS") == "1";
@@ -745,21 +771,14 @@
         {
             State.Mode = mode;
             _contextMenu = false;
+            PlotSettings.ResetView();
+            SyncFftRangeText();
         }
     }
 
     private void OnLanguageChanged(ChangeEventArgs e) => State.SetLanguage(e.Value?.ToString() == "en");
 
     private void OnThemeChanged(ChangeEventArgs e) => State.SetTheme(e.Value?.ToString() ?? "cyberpunk", JS);
-
-    private string ThemeLabel(string name) => name switch
-    {
-        "light" => T("Светлая", "Light"),
-        "dark" => T("Тёмная", "Dark"),
-        "winxp" => "Windows XP",
-        "anime" => T("Аниме", "Anime"),
-        _ => "Cyberpunk",
-    };
 
     private void CycleTheme()
     {
@@ -770,6 +789,11 @@
 
     private void OpenRanges()
     {
+        _rangeYMin = PlotSettings.YMin.ToString(CultureInfo.InvariantCulture);
+        _rangeYMax = PlotSettings.YMax.ToString(CultureInfo.InvariantCulture);
+        _rangeXMin = PlotSettings.XMin.ToString(CultureInfo.InvariantCulture);
+        _rangeXMax = PlotSettings.XMax.ToString(CultureInfo.InvariantCulture);
+        SyncFftRangeText();
         State.ShowRanges = true;
     }
 
@@ -780,6 +804,9 @@
     private void ResetView()
     {
         PlotSettings.ResetView();
+        PlotSettings.FftFreqMin = 0;
+        PlotSettings.FftFreqMax = 0;
+        SyncFftRangeText();
         State.ShowRanges = false;
         _contextMenu = false;
     }
@@ -844,10 +871,184 @@
     {
         if (TryParse(_rangeYMin, out double yMin)) PlotSettings.YMin = yMin;
         if (TryParse(_rangeYMax, out double yMax)) PlotSettings.YMax = yMax;
-        if (TryParse(_rangeXMin, out double xMin)) PlotSettings.XMin = xMin;
-        if (TryParse(_rangeXMax, out double xMax)) PlotSettings.XMax = xMax;
+        if (State.Mode == PlotMode.Fft)
+        {
+            ApplyFftRangeFromText();
+        }
+        else
+        {
+            if (TryParse(_rangeXMin, out double xMin)) PlotSettings.XMin = xMin;
+            if (TryParse(_rangeXMax, out double xMax)) PlotSettings.XMax = xMax;
+            State.ScheduleSave();
+        }
         State.ShowRanges = false;
+    }
+
+    // ===== FFT: диапазон частот, логарифмическая ось и общий зум =====
+
+    private bool IsFftMode => State.Mode == PlotMode.Fft;
+    private double Nyquist => Math.Max(PlotSettings.SampleRate / 2.0, 0.2);
+    private double FftLogMin => Math.Max(0.1, Nyquist / 1000.0);
+    private bool FftXLog => IsFftMode && PlotSettings.FftFreqLog;
+
+    private double ToAxisU(double value) => FftXLog ? Math.Log(Math.Max(value, 1e-9)) : value;
+    private double FromAxisU(double u) => FftXLog ? Math.Exp(u) : u;
+
+    private void SyncFftRangeText()
+    {
+        double nyq = Nyquist;
+        double lo = PlotSettings.FftFreqMin > 0 ? PlotSettings.FftFreqMin : (PlotSettings.FftFreqLog ? FftLogMin : 0);
+        double hi = PlotSettings.FftFreqMax > 0 ? PlotSettings.FftFreqMax : nyq;
+        lo = Math.Clamp(lo, 0, nyq);
+        hi = Math.Clamp(hi, 0, nyq);
+        _fftMinText = lo.ToString("0.###", CultureInfo.InvariantCulture);
+        _fftMaxText = hi.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    private void SetFftRange(double a, double b)
+    {
+        double nyq = Nyquist;
+        double floorMin = PlotSettings.FftFreqLog ? FftLogMin : 0;
+        a = Math.Clamp(a, floorMin, nyq);
+        b = Math.Clamp(b, floorMin, nyq);
+        double minSpan = Math.Min(0.05, nyq - floorMin);
+        if (b - a < minSpan)
+        {
+            double span = Math.Max(minSpan, (nyq - floorMin) * 0.05);
+            if (a + span <= nyq)
+            {
+                b = a + span;
+            }
+            else
+            {
+                b = nyq;
+                a = Math.Max(floorMin, b - span);
+            }
+        }
+        PlotSettings.FftFreqMin = a;
+        PlotSettings.FftFreqMax = b;
+        PlotSettings.ViewXMin = a;
+        PlotSettings.ViewXMax = b;
+    }
+
+    private void ApplyFftRangeFromText()
+    {
+        double nyq = Nyquist;
+        double floorMin = PlotSettings.FftFreqLog ? FftLogMin : 0;
+        double a = PlotSettings.FftFreqMin > 0 ? PlotSettings.FftFreqMin : floorMin;
+        double b = PlotSettings.FftFreqMax > 0 ? PlotSettings.FftFreqMax : nyq;
+        if (TryParse(_fftMinText, out double parsedMin))
+            a = parsedMin <= 0 ? floorMin : parsedMin;
+        if (TryParse(_fftMaxText, out double parsedMax))
+            b = parsedMax <= 0 ? nyq : parsedMax;
+        if (b < a)
+            (a, b) = (b, a);
+        SetFftRange(a, b);
+        SyncFftRangeText();
         State.ScheduleSave();
+    }
+
+    private void OnSampleRateChanged()
+    {
+        double nyq = Nyquist;
+        double floorMin = PlotSettings.FftFreqLog ? FftLogMin : 0;
+        if (PlotSettings.FftFreqMin <= 0 && PlotSettings.FftFreqMax <= 0 &&
+            PlotSettings.ViewXMin is null && PlotSettings.ViewXMax is null)
+        {
+            SyncFftRangeText();
+            State.ScheduleSave();
+            return;
+        }
+        double a = PlotSettings.FftFreqMin > 0 ? PlotSettings.FftFreqMin : floorMin;
+        double b = PlotSettings.FftFreqMax > 0 ? PlotSettings.FftFreqMax : nyq;
+        SetFftRange(a, b);
+        SyncFftRangeText();
+        State.ScheduleSave();
+    }
+
+    private void OnFftFreqLogChanged()
+    {
+        PlotSettings.ResetView();
+        if (PlotSettings.FftFreqLog)
+        {
+            SetFftRange(FftLogMin, Nyquist);
+        }
+        else
+        {
+            PlotSettings.FftFreqMin = 0;
+            PlotSettings.FftFreqMax = 0;
+        }
+        SyncFftRangeText();
+        State.ScheduleSave();
+    }
+
+    // Видимая ось X в «рабочих» единицах U: для FFT с лог. частотой U = ln(f), иначе U = значение.
+    private void GetXViewU(out double u0, out double u1)
+    {
+        if (IsFftMode)
+        {
+            double nyq = Nyquist;
+            double floorMin = PlotSettings.FftFreqLog ? FftLogMin : 0;
+            double a, b;
+            if (PlotSettings.ViewXMin is { } vx0 && PlotSettings.ViewXMax is { } vx1)
+            {
+                a = vx0;
+                b = vx1;
+            }
+            else
+            {
+                a = PlotSettings.FftFreqMin > 0 ? PlotSettings.FftFreqMin : floorMin;
+                b = PlotSettings.FftFreqMax > 0 ? PlotSettings.FftFreqMax : nyq;
+            }
+            a = Math.Clamp(a, floorMin, nyq);
+            b = Math.Clamp(b, floorMin, nyq);
+            if (b - a < 0.02)
+            {
+                a = floorMin;
+                b = nyq;
+            }
+            u0 = ToAxisU(a);
+            u1 = ToAxisU(b);
+            return;
+        }
+
+        u0 = PlotSettings.ViewXMin ?? PlotSettings.LastXMin;
+        u1 = PlotSettings.ViewXMax ?? PlotSettings.LastXMax;
+    }
+
+    private void SetXViewU(double u0, double u1)
+    {
+        if (IsFftMode)
+        {
+            SetFftRange(FromAxisU(u0), FromAxisU(u1));
+            SyncFftRangeText();
+            State.ScheduleSave();
+            return;
+        }
+        double x0 = u0, x1 = u1;
+        if (State.XIndex < 0 && x0 < 0)
+        {
+            x1 -= x0;
+            x0 = 0;
+        }
+        PlotSettings.ViewXMin = x0;
+        PlotSettings.ViewXMax = x1;
+    }
+
+    private (double U0, double U1, double MinSpan, double MaxSpan) XZoomLimits()
+    {
+        GetXViewU(out double u0, out double u1);
+        if (IsFftMode)
+        {
+            double nyq = Nyquist;
+            double floorMin = PlotSettings.FftFreqLog ? FftLogMin : 0;
+            double uMin = ToAxisU(floorMin);
+            double uMax = ToAxisU(nyq);
+            double maxSpan = Math.Max(uMax - uMin, 1e-6);
+            double minSpan = Math.Min(PlotSettings.FftFreqLog ? 0.01 : 0.05, maxSpan);
+            return (u0, u1, minSpan, maxSpan);
+        }
+        return (u0, u1, 2, DataHub.HISTORY);
     }
 
     private static bool TryParse(string text, out double value) =>
@@ -903,7 +1104,7 @@
             }
             return;
         }
-        if (State.Mode != PlotMode.Time)
+        if (State.Mode is not (PlotMode.Time or PlotMode.Fft))
             return;
 
         if (e.Button == 1)
@@ -981,14 +1182,14 @@
 
     private void OnDoubleClick(MouseEventArgs e)
     {
-        PlotSettings.ResetView();
+        ResetView();
         _suppressMarker = true;
     }
 
     [JSInvokable]
     public void OnPlotWheel(double x, double y, double deltaY, bool ctrlKey, bool altKey, bool shiftKey)
     {
-        if (State.Mode != PlotMode.Time)
+        if (State.Mode is not (PlotMode.Time or PlotMode.Fft))
             return;
         _mousePosition = (x, y);
         if (x < SvgPlotter.Plot.Left || x > SvgPlotter.Plot.Right ||
@@ -1040,7 +1241,18 @@
         var rect = SvgPlotter.Plot;
         if (x < rect.Left || x > rect.Right)
             return;
-        double value = PlotSettings.LastXMin + (x - rect.Left) * (PlotSettings.LastXMax - PlotSettings.LastXMin) / rect.Width;
+        double t = Math.Clamp((x - rect.Left) / rect.Width, 0, 1);
+        double value;
+        if (FftXLog)
+        {
+            double u0 = Math.Log(Math.Max(PlotSettings.LastXMin, 1e-9));
+            double u1 = Math.Log(Math.Max(PlotSettings.LastXMax, 1e-9));
+            value = Math.Exp(u0 + t * (u1 - u0));
+        }
+        else
+        {
+            value = PlotSettings.LastXMin + t * (PlotSettings.LastXMax - PlotSettings.LastXMin);
+        }
         if (PlotSettings.MarkerA != null && PlotSettings.MarkerB != null)
         {
             PlotSettings.MarkerA = value;
@@ -1067,19 +1279,12 @@
     private void ZoomAt((double X, double Y) point, double factor)
     {
         var rect = SvgPlotter.Plot;
-        double x0 = PlotSettings.ViewXMin ?? PlotSettings.LastXMin;
-        double x1 = PlotSettings.ViewXMax ?? PlotSettings.LastXMax;
-        double spanX = Math.Clamp((x1 - x0) * factor, 2, DataHub.HISTORY);
+        var (u0, u1, minSpan, maxSpan) = XZoomLimits();
+        double spanU = Math.Clamp((u1 - u0) * factor, minSpan, maxSpan);
         double fx = Math.Clamp((point.X - rect.Left) / rect.Width, 0, 1);
-        double anchorX = x0 + fx * (x1 - x0);
-        double newX0 = anchorX - fx * spanX, newX1 = newX0 + spanX;
-        if (State.XIndex < 0 && newX0 < 0)
-        {
-            newX1 -= newX0;
-            newX0 = 0;
-        }
-        PlotSettings.ViewXMin = newX0;
-        PlotSettings.ViewXMax = newX1;
+        double anchorU = u0 + fx * (u1 - u0);
+        double newU0 = anchorU - fx * spanU;
+        SetXViewU(newU0, newU0 + spanU);
 
         double y0 = PlotSettings.ViewYMin ?? PlotSettings.LastYMin;
         double y1 = PlotSettings.ViewYMax ?? PlotSettings.LastYMax;
@@ -1093,19 +1298,12 @@
     private void StretchX((double X, double Y) point, double factor)
     {
         var rect = SvgPlotter.Plot;
-        double x0 = PlotSettings.ViewXMin ?? PlotSettings.LastXMin;
-        double x1 = PlotSettings.ViewXMax ?? PlotSettings.LastXMax;
-        double span = Math.Clamp((x1 - x0) * factor, 2, DataHub.HISTORY);
+        var (u0, u1, minSpan, maxSpan) = XZoomLimits();
+        double span = Math.Clamp((u1 - u0) * factor, minSpan, maxSpan);
         double fraction = Math.Clamp((point.X - rect.Left) / rect.Width, 0, 1);
-        double anchor = x0 + fraction * (x1 - x0);
-        double new0 = anchor - fraction * span, new1 = new0 + span;
-        if (State.XIndex < 0 && new0 < 0)
-        {
-            new1 -= new0;
-            new0 = 0;
-        }
-        PlotSettings.ViewXMin = new0;
-        PlotSettings.ViewXMax = new1;
+        double anchor = u0 + fraction * (u1 - u0);
+        double new0 = anchor - fraction * span;
+        SetXViewU(new0, new0 + span);
     }
 
     private void StretchY((double X, double Y) point, double factor)
@@ -1123,17 +1321,9 @@
     private void PanX(double fraction)
     {
         InitViewFromCurrent();
-        if (PlotSettings.ViewXMin is not { } x0 || PlotSettings.ViewXMax is not { } x1)
-            return;
-        double delta = (x1 - x0) * fraction;
-        double new0 = x0 + delta, new1 = x1 + delta;
-        if (State.XIndex < 0 && new0 < 0)
-        {
-            new1 -= new0;
-            new0 = 0;
-        }
-        PlotSettings.ViewXMin = new0;
-        PlotSettings.ViewXMax = new1;
+        var (u0, u1, _, _) = XZoomLimits();
+        double delta = (u1 - u0) * fraction;
+        SetXViewU(u0 + delta, u1 + delta);
     }
 
     private void PanY(double fraction)
@@ -1149,17 +1339,29 @@
     private void ZoomTo(PlotRect selection)
     {
         var rect = SvgPlotter.Plot;
-        double x0 = PlotSettings.LastXMin + (selection.Left - rect.Left) * (PlotSettings.LastXMax - PlotSettings.LastXMin) / rect.Width;
-        double x1 = PlotSettings.LastXMin + (selection.Right - rect.Left) * (PlotSettings.LastXMax - PlotSettings.LastXMin) / rect.Width;
-        if (x1 - x0 < 1e-9)
+        var (u0, u1, minSpan, _) = XZoomLimits();
+        double t0 = Math.Clamp((Math.Min(selection.Left, selection.Right) - rect.Left) / rect.Width, 0, 1);
+        double t1 = Math.Clamp((Math.Max(selection.Left, selection.Right) - rect.Left) / rect.Width, 0, 1);
+        if (t1 - t0 < 1e-4)
             return;
-        PlotSettings.ViewXMin = State.XIndex < 0 ? Math.Max(0, x0) : x0;
-        PlotSettings.ViewXMax = x1;
+        double newU0 = u0 + t0 * (u1 - u0);
+        double newU1 = u0 + t1 * (u1 - u0);
+        if (newU1 - newU0 < minSpan)
+        {
+            double mid = (newU0 + newU1) / 2;
+            newU0 = mid - minSpan / 2;
+            newU1 = mid + minSpan / 2;
+        }
+        SetXViewU(newU0, newU1);
 
-        double y0 = PlotSettings.LastYMin + (rect.Bottom - selection.Bottom) * (PlotSettings.LastYMax - PlotSettings.LastYMin) / rect.Height;
-        double y1 = PlotSettings.LastYMin + (rect.Bottom - selection.Top) * (PlotSettings.LastYMax - PlotSettings.LastYMin) / rect.Height;
+        double top = Math.Min(selection.Top, selection.Bottom);
+        double bottom = Math.Max(selection.Top, selection.Bottom);
+        double y0 = PlotSettings.LastYMin + (rect.Bottom - bottom) * (PlotSettings.LastYMax - PlotSettings.LastYMin) / rect.Height;
+        double y1 = PlotSettings.LastYMin + (rect.Bottom - top) * (PlotSettings.LastYMax - PlotSettings.LastYMin) / rect.Height;
         if (y1 < y0)
             (y0, y1) = (y1, y0);
+        if (y1 - y0 < 1e-9)
+            return;
         PlotSettings.ViewYMin = y0;
         PlotSettings.ViewYMax = y1;
     }
@@ -1167,13 +1369,10 @@
     private void PanBy((double X, double Y) point)
     {
         var rect = SvgPlotter.Plot;
-        double dx = (point.X - _lastMouse.X) * (PlotSettings.LastXMax - PlotSettings.LastXMin) / rect.Width;
         double dy = (point.Y - _lastMouse.Y) * (PlotSettings.LastYMax - PlotSettings.LastYMin) / rect.Height;
-        if (PlotSettings.ViewXMin is { } x0 && PlotSettings.ViewXMax is { } x1)
-        {
-            PlotSettings.ViewXMin = x0 - dx;
-            PlotSettings.ViewXMax = x1 - dx;
-        }
+        GetXViewU(out double u0, out double u1);
+        double du = (point.X - _lastMouse.X) / rect.Width * (u1 - u0);
+        SetXViewU(u0 - du, u1 - du);
         if (PlotSettings.ViewYMin is { } y0 && PlotSettings.ViewYMax is { } y1)
         {
             PlotSettings.ViewYMin = y0 + dy;
@@ -1316,26 +1515,26 @@
             case " ":
                 State.TogglePause();
                 break;
-            case "ArrowLeft" when State.Mode == PlotMode.Time:
+            case "ArrowLeft" when State.Mode is PlotMode.Time or PlotMode.Fft:
                 PanX(-0.15);
                 break;
-            case "ArrowRight" when State.Mode == PlotMode.Time:
+            case "ArrowRight" when State.Mode is PlotMode.Time or PlotMode.Fft:
                 PanX(0.15);
                 break;
-            case "ArrowUp" when State.Mode == PlotMode.Time:
+            case "ArrowUp" when State.Mode is PlotMode.Time or PlotMode.Fft:
                 PanY(0.15);
                 break;
-            case "ArrowDown" when State.Mode == PlotMode.Time:
+            case "ArrowDown" when State.Mode is PlotMode.Time or PlotMode.Fft:
                 PanY(-0.15);
                 break;
-            case "+" or "=" when State.Mode == PlotMode.Time:
+            case "+" or "=" when State.Mode is PlotMode.Time or PlotMode.Fft:
                 ZoomAt(PlotCenter(), 0.8);
                 break;
-            case "-" when State.Mode == PlotMode.Time:
+            case "-" when State.Mode is PlotMode.Time or PlotMode.Fft:
                 ZoomAt(PlotCenter(), 1.25);
                 break;
-            case "0" when State.Mode == PlotMode.Time:
-                PlotSettings.ResetView();
+            case "0" when State.Mode is PlotMode.Time or PlotMode.Fft:
+                ResetView();
                 break;
         }
         _ = InvokeAsync(StateHasChanged);
@@ -1381,8 +1580,17 @@ OTHER
 
   Right-click on plot     export PNG / SVG / CSV
   Enter in the send box   send to port
-  Tools menu              smoothing, DTR, port encoding, language, theme
-  FFT mode                Notes switch — musical note labels (C, D, E…) under the frequency axis
+  Tools menu              smoothing, DTR, port encoding, language, theme (or F12)
+
+FFT MODE
+
+  Mouse move              ruler: frequency, magnitude, nearest note
+  Left click              markers A / B, Δf in Hz
+  Left drag               zoom to frequency/magnitude region
+  Ctrl+wheel, Shift+wheel, wheel    zoom / pan frequency and magnitude
+  Range, Hz               frequency window (0 .. Nyquist)
+  Log (dB) / Log freq     Y magnitude scale and X frequency scale (log/linear)
+  Notes                   musical note labels (C, D, E…) under the frequency axis
 
 3D MODE
 
@@ -1418,8 +1626,17 @@ OTHER
 
   Правый клик по графику  экспорт PNG / SVG / CSV
   Enter в строке отправки отправить в порт
-  Меню «Инструменты»      сглаживание, DTR, кодировка порта, язык, тема
-  Режим FFT               переключатель «Ноты» — подписи нот (C, D, E…) под осью частот
+  Меню «Инструменты»      сглаживание, DTR, кодировка порта, язык, тема (или F12)
+
+РЕЖИМ «FFT»
+
+  Движение мыши           линейка: частота, амплитуда, ближайшая нота
+  Клик левой кнопкой      маркеры A / B, Δf в Гц
+  Протяжка левой кнопкой  зум к выделенной области (частота и амплитуда)
+  Ctrl+колесо, Shift+колесо, колесо    зум / панорама по частоте и амплитуде
+  Диапазон, Гц            окно частот (0 .. Найквист)
+  Лог (дБ) / Лог. частота шкала амплитуды Y и шкала частоты X (лог/лин)
+  Ноты                    подписи нот (C, D, E…) под осью частот
 
 РЕЖИМ «3D»
 

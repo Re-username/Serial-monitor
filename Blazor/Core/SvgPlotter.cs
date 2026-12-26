@@ -568,6 +568,46 @@ public static class SvgPlotter
             Theme.Text, 11, "end");
     }
 
+    private static double FftX(double hz, double fx0, double fx1, bool logX, PlotRect rect)
+    {
+        double t = logX
+            ? (Math.Log(Math.Max(hz, 1e-9)) - Math.Log(fx0)) / (Math.Log(fx1) - Math.Log(fx0))
+            : (hz - fx0) / (fx1 - fx0);
+        return rect.Left + rect.Width * Math.Clamp(t, 0, 1);
+    }
+
+    private static string FreqLabel(double hz) =>
+        hz >= 1000
+            ? $"{hz / 1000:0.##} {Lang.T("кГц", "kHz")}"
+            : $"{hz:0.##} {Lang.T("Гц", "Hz")}";
+
+    private static List<double> BuildLogTicks(double fx0, double fx1, double[] mantissas)
+    {
+        var list = new List<double>();
+        if (fx0 <= 0 || fx1 <= fx0)
+            return list;
+        int e0 = (int)Math.Floor(Math.Log10(fx0)) - 1;
+        int e1 = (int)Math.Ceiling(Math.Log10(fx1)) + 1;
+        for (int e = e0; e <= e1; e++)
+        {
+            double decade = Math.Pow(10, e);
+            foreach (double m in mantissas)
+            {
+                double f = m * decade;
+                if (f >= fx0 * 1.0001 && f <= fx1 / 1.0001)
+                    list.Add(f);
+            }
+        }
+        return list;
+    }
+
+    private static int NearestMidi(double hz)
+    {
+        if (hz <= 0)
+            return 0;
+        return Math.Clamp((int)Math.Round(69 + 12 * Math.Log(hz / 440.0, 2)), 0, 139);
+    }
+
     private static void DrawFft(StringBuilder sb, PlotContext context)
     {
         var rect = Plot;
@@ -591,59 +631,134 @@ public static class SvgPlotter
         }
 
         double sampleRate = Math.Max(PlotSettings.SampleRate, 1e-6);
+        double nyquist = sampleRate / 2.0;
         double[] magnitude = Fft.MagnitudeSpectrum(data.TakeLast(n).ToArray(), PlotSettings.FftWindow);
-        bool log = PlotSettings.FftLog;
-        double max = magnitude.Skip(1).DefaultIfEmpty(0).Max();
-        if (max <= 0)
-            max = 1;
-        double ymin, ymax;
-        if (log)
+        bool logY = PlotSettings.FftLog;
+        bool logX = PlotSettings.FftFreqLog;
+
+        // Видимый диапазон частот: ViewXMin/ViewXMax (зум, панорама, поля диапазона),
+        // иначе сохранённые FftFreqMin/Max (0 = авто).
+        double fx0, fx1;
+        if (PlotSettings.ViewXMin is { } vx0 && PlotSettings.ViewXMax is { } vx1)
         {
-            ymax = 20 * Math.Log10(max) + 6; // запас, чтобы пик не упирался в верхний край
+            fx0 = vx0;
+            fx1 = vx1;
+        }
+        else
+        {
+            fx0 = PlotSettings.FftFreqMin;
+            fx1 = PlotSettings.FftFreqMax > 0 ? PlotSettings.FftFreqMax : nyquist;
+        }
+        double logMin = Math.Max(0.1, nyquist / 1000.0);
+        fx0 = Math.Clamp(fx0, 0, nyquist);
+        fx1 = Math.Clamp(fx1, 0, nyquist);
+        if (logX)
+        {
+            if (fx0 < logMin)
+                fx0 = logMin;
+            if (fx1 <= fx0 * 1.02)
+                fx1 = Math.Min(nyquist, fx0 * 1.02);
+            if (fx1 <= fx0)
+                fx0 = Math.Max(logMin, fx1 / 1.02);
+        }
+        if (fx1 - fx0 < 1e-9)
+        {
+            fx0 = logX ? logMin : 0;
+            fx1 = Math.Max(nyquist, logMin + 0.1);
+        }
+
+        // Пик ищем в видимом диапазоне — при зуме шкала Y подстраивается под него.
+        int bins = magnitude.Length;
+        int kFrom = Math.Clamp((int)Math.Floor(fx0 / nyquist * (bins - 1)), 0, bins - 1);
+        int kTo = Math.Clamp((int)Math.Ceiling(fx1 / nyquist * (bins - 1)), 0, bins - 1);
+        int peak = kFrom;
+        for (int k = kFrom + 1; k <= kTo; k++)
+            if (magnitude[k] > magnitude[peak])
+                peak = k;
+        double peakHz = nyquist * peak / (bins - 1);
+        double visibleMax = magnitude[peak];
+        if (visibleMax <= 0)
+            visibleMax = 1;
+        double ymin, ymax;
+        if (logY)
+        {
+            ymax = 20 * Math.Log10(visibleMax) + 6; // запас, чтобы пик не упирался в верхний край
             ymin = ymax - 80;
         }
         else
         {
             ymin = 0;
-            ymax = max * 1.1;
+            ymax = visibleMax * 1.1;
         }
 
-        DrawGrid(sb, rect, 4, 8);
+        // Горизонтальная сетка
+        for (int i = 0; i <= 4; i++)
+        {
+            double y = rect.Top + rect.Height * i / 4;
+            sb.Append(Line(rect.Left, y, rect.Right, y, Theme.Grid, 1));
+        }
+
+        // Частотная ось: 8 равных интервалов (линейно) или 1-2-5 на декаду (лог).
+        var ticks = new List<double>();
+        if (logX)
+        {
+            ticks = BuildLogTicks(fx0, fx1, new[] { 1.0, 2.0, 5.0 });
+            if (ticks.Count < 4)
+                ticks = BuildLogTicks(fx0, fx1, new[] { 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0 });
+            if (ticks.Count < 4)
+                ticks = BuildLogTicks(fx0, fx1, new[] { 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 6.0, 7.0, 8.0, 9.0 });
+        }
+        else
+        {
+            for (int i = 0; i <= 8; i++)
+                ticks.Add(fx0 + (fx1 - fx0) * i / 8);
+        }
+
+        double lastLabelRight = double.NegativeInfinity;
+        foreach (double f in ticks)
+        {
+            double x = FftX(f, fx0, fx1, logX, rect);
+            sb.Append(Line(x, rect.Top, x, rect.Bottom, Theme.Grid, 1));
+            string label = FreqLabel(f);
+            double half = label.Length * 3.1 + 2;
+            double tx = Math.Clamp(x, rect.Left + half, rect.Right - half);
+            if (logX && tx - half < lastLabelRight + 8)
+                continue;
+            Text(sb, tx, rect.Bottom + 22, label, Theme.Text, 11, "middle");
+            lastLabelRight = tx + half;
+        }
+
         for (int i = 0; i <= 4; i++)
         {
             double y = rect.Top + rect.Height * i / 4;
             double value = ymax - (ymax - ymin) * i / 4;
-            Text(sb, rect.Left - 10, y + 4,
-                log ? $"{value:F0} {Lang.T("дБ", "dB")}" : F(value), Theme.Text, 12, "end");
-        }
-        for (int i = 1; i <= 8; i++)
-        {
-            double x = rect.Left + rect.Width * i / 8;
-            double hz = sampleRate / 2 * i / 8;
-            string label = hz >= 1000 ? $"{hz / 1000:0.##} {Lang.T("кГц", "kHz")}" : $"{hz:0.#} {Lang.T("Гц", "Hz")}";
-            Text(sb, x, rect.Bottom + 22, label, Theme.Text, 11, "middle");
+            string label = logY
+                ? $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {Lang.T("дБ", "dB")}"
+                : value.ToString("G4", CultureInfo.InvariantCulture);
+            Text(sb, rect.Left - 10, y + 4, label, Theme.Text, 12, "end");
         }
 
         var points = new List<(double X, double Y)>();
-        for (int k = 0; k < magnitude.Length; k++)
+        for (int k = 0; k < bins; k++)
         {
-            double value = log
+            double f = nyquist * k / (bins - 1.0);
+            if (f < fx0 - 1e-9 || f > fx1 + 1e-9)
+                continue;
+            if (logX && f <= 0)
+                continue;
+            double value = logY
                 ? Math.Max(20 * Math.Log10(Math.Max(magnitude[k], 1e-12)), ymin)
                 : magnitude[k];
-            points.Add((rect.Left + rect.Width * k / (magnitude.Length - 1.0),
-                        Y(value, ymin, ymax, rect)));
+            points.Add((FftX(f, fx0, fx1, logX, rect), Y(value, ymin, ymax, rect)));
         }
-        sb.Append(Path(points, channel.Color, 2));
+        if (points.Count >= 2)
+            sb.Append(Path(points, channel.Color, 2));
 
-        int peak = 1;
-        for (int k = 2; k < magnitude.Length; k++)
-            if (magnitude[k] > magnitude[peak])
-                peak = k;
-        double peakHz = sampleRate / 2.0 * peak / (magnitude.Length - 1);
-        string peakDb = log ? $", {20 * Math.Log10(Math.Max(magnitude[peak], 1e-12)):F0} {Lang.T("дБ", "dB")}" : "";
+        string peakDb = logY ? $", {20 * Math.Log10(Math.Max(magnitude[peak], 1e-12)):0.#} {Lang.T("дБ", "dB")}" : "";
         string peakLabel = $"{Escape(channel.Name)}: {Lang.T("пик", "peak")} {peakHz:0.##} {Lang.T("Гц", "Hz")}{peakDb}";
-        string infoLabel = $"FFT {n} {Lang.T("точек", "pts")}, Δf = {sampleRate / n:0.###} {Lang.T("Гц", "Hz")}   " +
-            (log ? Lang.T("логарифмическая шкала", "logarithmic scale") : Lang.T("линейная шкала", "linear scale"));
+        string yScale = logY ? Lang.T("дБ (лог)", "dB (log)") : Lang.T("лин", "lin");
+        string xScale = logX ? Lang.T("лог", "log") : Lang.T("лин", "lin");
+        string infoLabel = $"FFT {n} {Lang.T("точек", "pts")}, Δf = {sampleRate / n:0.###} {Lang.T("Гц", "Hz")}   Y: {yScale} · X: {xScale}";
         // Подложка под подписями, чтобы линия спектра не перекрывала текст.
         double boxW = Math.Min(rect.Width - 8, Math.Max(peakLabel.Length * 7.6, infoLabel.Length * 6.1) + 16);
         sb.Append($"<rect x=\"{F(rect.Left + 4)}\" y=\"{F(rect.Top + 4)}\" width=\"{F(boxW)}\" height=\"46\" rx=\"4\" fill=\"{Theme.PlotBackground}\" opacity=\"0.86\" stroke=\"{Theme.Grid}\"/>");
@@ -651,9 +766,83 @@ public static class SvgPlotter
         Text(sb, rect.Left + 10, rect.Top + 39, infoLabel, Theme.Text, 11);
 
         if (PlotSettings.FftNotes)
-            DrawNoteScale(sb, rect, sampleRate / 2.0, peakHz, channel.Color);
+            DrawNoteScale(sb, rect, fx0, fx1, logX, peakHz, channel.Color);
 
-        SetLast(0, sampleRate / 2, ymin, ymax);
+        if (!context.ForExport)
+        {
+            DrawFftMarkers(sb, context, fx0, fx1, logX, rect);
+            DrawFftRuler(sb, context, magnitude, fx0, fx1, logX, ymin, ymax, sampleRate, logY, rect);
+        }
+
+        SetLast(fx0, fx1, ymin, ymax);
+    }
+
+    private static void DrawFftMarkers(StringBuilder sb, PlotContext context, double fx0, double fx1, bool logX, PlotRect rect)
+    {
+        if (PlotSettings.MarkerA is not { } markerA)
+            return;
+
+        void Marker(double hz, string name, string color)
+        {
+            if (hz < fx0 || hz > fx1)
+                return;
+            double x = FftX(hz, fx0, fx1, logX, rect);
+            sb.Append(Line(x, rect.Top, x, rect.Bottom, color, 1.5));
+            Text(sb, x + 4, rect.Top + 16, name, color, 12);
+        }
+
+        Marker(markerA, "A", Theme.MarkerA);
+        if (PlotSettings.MarkerB is not { } markerB)
+            return;
+
+        Marker(markerB, "B", Theme.MarkerB);
+        double a = Math.Clamp(markerA, fx0, fx1);
+        double b = Math.Clamp(markerB, fx0, fx1);
+        double left = FftX(Math.Min(a, b), fx0, fx1, logX, rect);
+        double right = FftX(Math.Max(a, b), fx0, fx1, logX, rect);
+        double y = rect.Top + 28;
+        sb.Append(Line(left, y, right, y, Theme.MarkerDelta, 1));
+        sb.Append(Line(left, y - 5, left, y + 5, Theme.MarkerDelta, 1));
+        sb.Append(Line(right, y - 5, right, y + 5, Theme.MarkerDelta, 1));
+        Text(sb, (left + right) / 2, y - 7, $"Δf = {FreqLabel(Math.Abs(markerB - markerA))}", Theme.MarkerDelta, 11, "middle");
+    }
+
+    private static void DrawFftRuler(StringBuilder sb, PlotContext context, double[] magnitude,
+        double fx0, double fx1, bool logX, double ymin, double ymax, double sampleRate, bool logY, PlotRect rect)
+    {
+        if (context.MouseX < rect.Left || context.MouseX > rect.Right ||
+            context.MouseY < rect.Top || context.MouseY > rect.Bottom)
+            return;
+
+        double x = context.MouseX, y = context.MouseY;
+        double t = Math.Clamp((x - rect.Left) / rect.Width, 0, 1);
+        double freq = logX
+            ? Math.Exp(Math.Log(fx0) + t * (Math.Log(fx1) - Math.Log(fx0)))
+            : fx0 + (fx1 - fx0) * t;
+        double nyquist = sampleRate / 2.0;
+        int bin = Math.Clamp((int)Math.Round(freq / nyquist * (magnitude.Length - 1)), 0, magnitude.Length - 1);
+        double value = magnitude[bin];
+        string magText = logY
+            ? $"{20 * Math.Log10(Math.Max(value, 1e-12)):0.0} {Lang.T("дБ", "dB")}"
+            : value.ToString("G4", CultureInfo.InvariantCulture);
+        var lines = new List<string>
+        {
+            $"f = {FreqLabel(freq)}",
+            $"|X| = {magText}",
+        };
+        if (PlotSettings.FftNotes)
+            lines.Add($"{Lang.T("нота", "note")}: {NoteLabel(NearestMidi(freq))}");
+
+        sb.Append(Line(x, rect.Top, x, rect.Bottom, Theme.Axis, 1, "3 4"));
+        sb.Append(Line(rect.Left, y, rect.Right, y, Theme.Axis, 1, "3 4"));
+
+        double boxW = Math.Min(rect.Width - 8, Math.Max(130, lines.Max(l => l.Length) * 6.4 + 18));
+        double boxH = lines.Count * 15 + 10;
+        double lx = Math.Clamp(x + 10, rect.Left + 4, rect.Right - boxW - 4);
+        double ly = Math.Clamp(y - 12, rect.Top + 4, rect.Bottom - boxH - 4);
+        sb.Append($"<rect x=\"{F(lx)}\" y=\"{F(ly)}\" width=\"{F(boxW)}\" height=\"{F(boxH)}\" rx=\"4\" fill=\"{Theme.PlotBackground}\" opacity=\"0.9\" stroke=\"{Theme.Grid}\"/>");
+        for (int i = 0; i < lines.Count; i++)
+            Text(sb, lx + 8, ly + 15 + i * 15, lines[i], Theme.Text, 11);
     }
 
     private static readonly string[] NoteNames = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
@@ -662,31 +851,24 @@ public static class SvgPlotter
 
     private static string NoteLabel(int midi) => NoteNames[midi % 12] + (midi / 12 - 1).ToString(CultureInfo.InvariantCulture);
 
-    // Нотная шкала под осью частот: риски для каждой ноты в диапазоне 0..Найквист,
-    // подписи (C, C#, D, … с октавой) — с минимальным шагом, чтобы не налезали друг на друга.
-    // Нота, ближайшая к пику спектра, выделяется цветом канала.
-    private static void DrawNoteScale(StringBuilder sb, PlotRect rect, double nyquist, double peakHz, string accent)
+    // Нотная шкала под осью частот в видимом диапазоне fx0..fx1 (линейном или логарифмическом):
+    // риски для каждой ноты, подписи (C, C#, D, … с октавой) — с минимальным шагом,
+    // ближайшая к пику нота выделяется цветом канала.
+    private static void DrawNoteScale(StringBuilder sb, PlotRect rect, double fx0, double fx1, bool logX, double peakHz, string accent)
     {
-        if (nyquist <= 0)
+        if (fx1 <= fx0)
             return;
 
         const int maxMidi = 139; // до C#10 (~17.7 кГц)
-        double ToX(double hz) => rect.Left + rect.Width * hz / nyquist;
-
         int nearestNote = -1;
         double nearestDistance = double.MaxValue;
-        double lastTickX = double.NegativeInfinity;
         for (int midi = 0; midi <= maxMidi; midi++)
         {
             double hz = NoteFrequency(midi);
-            if (hz > nyquist)
+            if (hz > fx1)
                 break;
-            double x = ToX(hz);
-            if (x - lastTickX >= 5)
-            {
-                sb.Append(Line(x, rect.Bottom, x, rect.Bottom + 4, Theme.Axis, 1));
-                lastTickX = x;
-            }
+            if (hz < fx0)
+                continue;
             double distance = Math.Abs(hz - peakHz);
             if (distance < nearestDistance)
             {
@@ -695,19 +877,37 @@ public static class SvgPlotter
             }
         }
 
+        double lastTickX = double.NegativeInfinity;
+        for (int midi = 0; midi <= maxMidi; midi++)
+        {
+            double hz = NoteFrequency(midi);
+            if (hz > fx1)
+                break;
+            if (hz < fx0)
+                continue;
+            double x = FftX(hz, fx0, fx1, logX, rect);
+            if (x - lastTickX >= 5)
+            {
+                sb.Append(Line(x, rect.Bottom, x, rect.Bottom + 4, Theme.Axis, 1));
+                lastTickX = x;
+            }
+        }
+
         string peakNoteLabel = nearestNote >= 0 ? NoteLabel(nearestNote) : "";
         double peakHalf = peakNoteLabel.Length * 3.1 + 3;
         double peakLabelX = nearestNote >= 0
-            ? Math.Clamp(ToX(NoteFrequency(nearestNote)), rect.Left + peakHalf + 2, rect.Right - peakHalf - 2)
+            ? Math.Clamp(FftX(NoteFrequency(nearestNote), fx0, fx1, logX, rect), rect.Left + peakHalf + 2, rect.Right - peakHalf - 2)
             : double.NegativeInfinity;
 
         double lastLabelRight = double.NegativeInfinity;
         for (int midi = 0; midi <= maxMidi; midi++)
         {
             double hz = NoteFrequency(midi);
-            if (hz > nyquist)
+            if (hz > fx1)
                 break;
-            double x = ToX(hz);
+            if (hz < fx0)
+                continue;
+            double x = FftX(hz, fx0, fx1, logX, rect);
             bool isPeak = midi == nearestNote;
             if (!isPeak && (x < rect.Left + 12 || x > rect.Right - 14))
                 continue;
@@ -717,7 +917,7 @@ public static class SvgPlotter
             {
                 if (x - half < lastLabelRight)
                     continue;
-                // Оставляем место для выделенной ноты пика, даже если она левее/правее в очереди.
+                // Оставляем место для выделенной ноты пика.
                 if (nearestNote > midi && x + half > peakLabelX - peakHalf)
                     continue;
             }

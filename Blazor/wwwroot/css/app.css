@@ -381,6 +381,9 @@ select.field.small {
 .field.baud { width: 82px; font-variant-numeric: tabular-nums; }
 .field.x-axis-select { width: 100%; margin-top: 5px; margin-bottom: 10px; }
 .field.sample-rate { width: 96px; font-variant-numeric: tabular-nums; }
+.field.fft-range { width: 66px; font-variant-numeric: tabular-nums; }
+.range-sep { color: var(--text-soft); font-size: var(--u-fs-sm); user-select: none; }
+.mode-settings .switch-row { gap: 7px; }
 input[type="number"].field { font-variant-numeric: tabular-nums; }
 
 .color-input {

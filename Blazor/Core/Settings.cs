@@ -26,6 +26,9 @@ public static class Settings
         public double SampleRate { get; set; } = 50;
         public bool FftLog { get; set; } = true;
         public bool FftNotes { get; set; } = true;
+        public bool FftFreqLog { get; set; }
+        public double FftFreqMin { get; set; }
+        public double FftFreqMax { get; set; }
         public int FftWindow { get; set; } = (int)FftWindowKind.Hann;
         public int GlobalSmooth { get; set; }
         public int GlobalSmoothWindow { get; set; } = 9;

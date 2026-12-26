@@ -64,7 +64,7 @@ The first non-numeric comma-separated line is treated as channel names (`X,Y,Z`)
 | **Time** | Channel values over time, or XY plot when a channel is selected as the X axis |
 | **Polar** | First two visible channels as a vector: R and φ; trail length is configurable |
 | **3D** | First three visible channels as a 3D trajectory; drag to rotate; optional time axis and auto-spin |
-| **FFT** | Spectrum of the first visible channel (up to 4096 points): sample rate, log/linear scale, window function, and the **Notes** switch that adds a musical note scale (C, C#, D… with octave) under the frequency axis; the note nearest to the spectrum peak is highlighted in the channel color |
+| **FFT** | Spectrum of the first visible channel (up to 4096 points): sample rate, **frequency range from–to** (Hz, 0…Nyquist), **Log (dB)** (Y scale: dB / linear magnitude), **Log freq** (X scale: logarithmic / linear), window function, and the **Notes** switch (musical note scale C, C#, D… with octave under the frequency axis; the note nearest to the peak is highlighted in the channel color). The mouse cursor shows a ruler (frequency, \|X\|, note), click places markers A/B with Δf in Hz, drag zooms to a region, wheel/Ctrl/Shift/Alt zoom and pan; double click or `0` resets the view |
 
 ### Controls
 
@@ -93,7 +93,7 @@ ASCII, UTF-16), language (Russian/English), theme.
 ## Themes
 
 Five themes following the `Skills` theme system (TAGviewer): **light** (no class), **dark**, **cyberpunk**
-(default), **Windows XP** and **anime**. Switch with the toolbar theme button, `F12` (light → dark → cyberpunk →
+(default), **Windows XP** and **anime**. Switch with `F12` (light → dark → cyberpunk →
 Windows XP → anime) or Tools → Theme. The theme is stored in `settings.json` and `localStorage`, applied before the
 first paint (no flash) and synced between windows via the `storage` event. Components use semantic CSS tokens only,
 so inputs, selects, menus, toggles and scrollbars match every theme. New channels get the palette of the active theme.

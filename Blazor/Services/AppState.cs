@@ -87,6 +87,9 @@ public sealed class AppState : IDisposable
         PlotSettings.SampleRate = Math.Clamp(Settings.Current.SampleRate, 1, 1_000_000);
         PlotSettings.FftLog = Settings.Current.FftLog;
         PlotSettings.FftNotes = Settings.Current.FftNotes;
+        PlotSettings.FftFreqLog = Settings.Current.FftFreqLog;
+        PlotSettings.FftFreqMin = Math.Clamp(Settings.Current.FftFreqMin, 0, 10_000_000);
+        PlotSettings.FftFreqMax = Math.Clamp(Settings.Current.FftFreqMax, 0, 10_000_000);
         PlotSettings.FftWindow = (FftWindowKind)Math.Clamp(Settings.Current.FftWindow, 0, 4);
         PlotSettings.GlobalSmooth = (SmoothKind)Math.Clamp(Settings.Current.GlobalSmooth, 0, 4);
         PlotSettings.GlobalSmoothWindow = Math.Clamp(Settings.Current.GlobalSmoothWindow, 3, 501);
@@ -427,6 +430,9 @@ public sealed class AppState : IDisposable
         settings.PortEncoding = PortEncoding;
         settings.FftLog = PlotSettings.FftLog;
         settings.FftNotes = PlotSettings.FftNotes;
+        settings.FftFreqLog = PlotSettings.FftFreqLog;
+        settings.FftFreqMin = PlotSettings.FftFreqMin;
+        settings.FftFreqMax = PlotSettings.FftFreqMax;
         settings.GlobalSmooth = (int)PlotSettings.GlobalSmooth;
         settings.GlobalSmoothWindow = PlotSettings.GlobalSmoothWindow;
         settings.PolarTrail = PlotSettings.PolarTrail;
